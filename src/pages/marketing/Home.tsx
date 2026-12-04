@@ -6,6 +6,7 @@ import { FAQS, INDUSTRIES, MODULES, PLANS, TRIAL_DAYS } from '../../content'
 import { inr } from '../../lib/format'
 import { HeroDemo } from '../../components/marketing/HeroDemo'
 import { ModulePreview } from '../../components/marketing/ModulePreview'
+import { BroadcastFunnel, CartBack, FeeLedger, MondayAfter, MondayBefore, NightReply, TeamInbox } from '../../components/marketing/Outcomes'
 
 export function CtaButtons({ dark = true }: { dark?: boolean }) {
   return (
@@ -39,6 +40,53 @@ const steps = [
   ['Send and automate', 'Import contacts, launch a broadcast and switch on a welcome chatbot.'],
 ]
 
+/* The headline is the life of a WhatsApp message, ending where a business wants it to end. */
+function TickMark({ double, read }: { double?: boolean; read?: boolean }) {
+  return (
+    <svg viewBox="0 0 18 12" className={clsx('h-[.34em] w-[.52em]', read && 'ladder-read')} aria-hidden="true">
+      <path d="M1 6.5l3.2 3.2L11 2.5" fill="none" stroke={read ? 'var(--color-tick-glow)' : '#8a968f'} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+      {double && <path d="M7 9.2l.6.5L14.4 2.5" fill="none" stroke={read ? 'var(--color-tick-glow)' : '#8a968f'} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />}
+    </svg>
+  )
+}
+
+function Ladder() {
+  const rows: [string, React.ReactNode][] = [
+    ['Sent.', <TickMark />],
+    ['Read.', <TickMark double read />],
+    ['Replied.', <svg viewBox="0 0 24 24" className="h-[.36em] w-[.36em]" aria-hidden="true"><path d="M4 5h16v10H9l-5 4z" fill="var(--color-bubble)" /></svg>],
+    ['Paid.', <span className="ladder-coin grid h-[.44em] w-[.44em] place-items-center rounded-full bg-marigold text-forest"><span className="text-[.3em] font-black leading-none">₹</span></span>],
+  ]
+  return (
+    <h1 className="text-[clamp(56px,11.5vw,136px)] font-black leading-[.92] tracking-[-0.05em]">
+      {rows.map(([word, mark], i) => (
+        <span key={word} className="ladder-row flex items-center gap-[.14em]" style={{ animationDelay: `${i * 150}ms` }}>
+          <span className="flex w-[.6em] shrink-0 justify-center">{mark}</span>{word}
+        </span>
+      ))}
+      <span className="sr-only">WhatsApp chats that turn into paid orders.</span>
+    </h1>
+  )
+}
+
+function Outcome({ title, body, points, note, children }: { title: string; body: string; points: string[]; note: string; children: React.ReactNode }) {
+  return (
+    <div className="grid items-center gap-10 border-t border-white/10 py-16 lg:grid-cols-[1fr_1.05fr] lg:gap-20 lg:py-24">
+      <div>
+        <h3 className="max-w-[15ch] text-[clamp(34px,4.4vw,58px)] font-extrabold leading-[1] tracking-[-0.035em]">{title}</h3>
+        <p className="mt-5 max-w-[46ch] text-lg text-white/70">{body}</p>
+        <ul className="mt-7 flex flex-wrap gap-2">
+          {points.map((p) => <li key={p} className="flex items-center gap-1.5 rounded-full border border-white/15 px-3.5 py-1.5 text-[15px] text-white/85"><Check size={15} className="text-bubble" />{p}</li>)}
+        </ul>
+      </div>
+      <figure>
+        {children}
+        <figcaption className="mt-3 text-sm text-white/45">{note}</figcaption>
+      </figure>
+    </div>
+  )
+}
+
 export default function Home() {
   const [mod, setMod] = useState(MODULES[0].key)
   const [ind, setInd] = useState(INDUSTRIES[0].key)
@@ -48,28 +96,80 @@ export default function Home() {
   return (
     <>
       {/* hero */}
-      <section className="bg-forest text-white">
-        <div className="wrap pb-14 pt-12 md:pt-16">
-          <div className="grid items-end gap-8 lg:grid-cols-[1.25fr_1fr]">
-            <h1 className="text-[clamp(40px,6.4vw,76px)] font-extrabold leading-[0.98] tracking-[-0.035em]">Turn WhatsApp chats into paid orders.</h1>
-            <div>
-              <p className="text-lg text-white/80">WhatsWins gives your team one inbox, broadcasts, chatbots and payment links on the official WhatsApp Business API. Every lead gets an answer and a follow-up, even after hours.</p>
-              <div className="mt-6"><CtaButtons /></div>
+      <section className="relative overflow-hidden bg-night text-white">
+        <div className="wrap relative pb-16 pt-12 md:pt-20">
+          <div className="relative z-10 grid items-end gap-10 lg:grid-cols-[1.15fr_1fr]">
+            <Ladder />
+            <div className="lg:pb-3">
+              <p className="max-w-[44ch] text-xl leading-relaxed text-white/80">WhatsWins turns WhatsApp chats into paid orders. One team inbox, broadcasts, chatbots, an AI agent and payment links, all on Meta’s official API.</p>
+              <div className="mt-7"><CtaButtons /></div>
+              <ul className="mt-7 grid gap-x-6 gap-y-2.5 text-[15px] text-white/75 sm:grid-cols-2">
+                {['Official Meta Cloud API', 'Keep your current number', 'Meta fees at cost, no markup', `${TRIAL_DAYS}-day free trial, no card`].map((t) => (
+                  <li key={t} className="flex items-center gap-2"><Check size={16} className="shrink-0 text-bubble" />{t}</li>
+                ))}
+              </ul>
             </div>
           </div>
-          <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-[15px] text-white/80">
-            {['Official Meta Cloud API', 'Keep your current number', 'Meta fees at cost, no markup', `${TRIAL_DAYS}-day free trial`].map((t) => (
-              <li key={t} className="flex items-center gap-2"><Check size={16} className="text-bubble" />{t}</li>
-            ))}
-          </ul>
-          <div className="mt-10"><HeroDemo /></div>
-          <p className="mt-3 text-sm text-white/50">Sample conversation for a demo saree shop.</p>
+          <div className="relative mt-16">
+            <div className="pointer-events-none absolute inset-x-[-10%] -top-32 h-[85%] bg-[radial-gradient(48%_48%_at_50%_52%,rgb(31_94_72/.7),transparent)]" aria-hidden="true" />
+            <div className="relative"><HeroDemo /></div>
+          </div>
+          <p className="mt-3 text-sm text-white/45">Sample conversation for a demo saree shop, played live.</p>
+        </div>
+      </section>
+
+      {/* what you get */}
+      <section className="bg-night text-white">
+        <div className="wrap pb-8">
+          <h2 className="max-w-[18ch] pb-4 pt-6 text-[clamp(30px,3.6vw,44px)] font-extrabold tracking-[-0.03em] text-white/90">What changes the day you switch</h2>
+          <Outcome title="Every lead answered in seconds. Even at 2 a.m."
+            body="Your AI agent learns your FAQs, prices and policies, replies in the customer’s own language, and hands the chat to your team when a person should take over."
+            points={['Trained on your FAQs', 'Replies in Hindi, Telugu, Hinglish and more', 'Hands over to your team']}
+            note="Sample chat. The AI agent answered from the shop’s FAQs while the team was asleep."><NightReply /></Outcome>
+          <Outcome title="Abandoned carts come back as paid orders."
+            body="Connect Shopify or WooCommerce. When a shopper leaves at checkout, a reminder with their cart goes out on WhatsApp, and the paid order syncs back into WhatsWins."
+            points={['Shopify and WooCommerce', 'Payment links by Razorpay', 'Orders sync automatically']}
+            note="Sample reminder. Timing and wording are yours to set."><CartBack /></Outcome>
+          <Outcome title="One offer to 10,000 customers. See exactly who read it."
+            body="Send approved templates to any tag, list or Google Sheet. Delivery, reads, button taps and replies come back live, so you know which message worked."
+            points={['Official API, no risky bulk senders', 'Schedule for the best time', 'Live delivery and read reports']}
+            note="Sample broadcast report."><BroadcastFunnel /></Outcome>
+          <Outcome title="One number. Your whole team. Nobody replies twice."
+            body="Chats are assigned automatically and stay with one person. Internal notes, quick replies and AI drafts help everyone answer the same way."
+            points={['Assigned by workload', 'Notes your customer never sees', 'AI rewrite and translate']}
+            note="Sample inbox."><TeamInbox /></Outcome>
+          <Outcome title="Meta’s fees at cost. Not a paisa more."
+            body="Meta bills message fees straight to the card on your WhatsApp account. WhatsWins shows every one of them and adds nothing on top. Your plan price is all you pay us."
+            points={['Flat monthly plans', 'Every fee itemised', 'GST invoice for your plan']}
+            note="Sample month."><FeeLedger /></Outcome>
+        </div>
+      </section>
+
+      {/* monday morning */}
+      <section className="bg-night text-white">
+        <div className="wrap pb-20">
+          <div className="rounded-[32px] bg-night-2 p-6 ring-1 ring-white/10 sm:p-10 lg:p-14">
+            <h2 className="max-w-[20ch] text-[clamp(30px,3.8vw,48px)] font-extrabold leading-[1.02] tracking-[-0.035em]">Same Monday morning. Two very different phones.</h2>
+            <div className="mt-10 grid gap-8 md:grid-cols-2 md:gap-10">
+              <div>
+                <h3 className="mb-4 text-lg font-semibold text-white/60">Without WhatsWins</h3>
+                <MondayBefore />
+                <p className="mt-4 text-white/60">Your first hour goes on scrolling, replying “yes, available” and wondering who you missed.</p>
+              </div>
+              <div>
+                <h3 className="mb-4 text-lg font-semibold text-bubble">With WhatsWins</h3>
+                <MondayAfter />
+                <p className="mt-4 text-white/80">Your first hour goes on packing orders.</p>
+              </div>
+            </div>
+            <p className="mt-8 text-sm text-white/45">An example morning for a shop that gets about 60 chats overnight.</p>
+          </div>
         </div>
       </section>
 
       {/* setup steps */}
       <section className="border-b border-line">
-        <div className="wrap py-14">
+        <div className="wrap py-16">
           <h2 className="max-w-xl text-[clamp(28px,3.4vw,40px)] font-extrabold">Live on the WhatsApp API in an afternoon</h2>
           <ol className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {steps.map(([t, d], n) => (
@@ -154,7 +254,7 @@ export default function Home() {
       </section>
 
       {/* developers */}
-      <section className="bg-ink text-white">
+      <section className="bg-night text-white">
         <div className="wrap grid gap-10 py-16 lg:grid-cols-2">
           <div className="self-center">
             <h2 className="text-[clamp(28px,3.4vw,40px)] font-extrabold">An API your developers will like</h2>
@@ -185,7 +285,7 @@ export default function Home() {
       </section>
 
       {/* final */}
-      <section className="bg-forest text-white">
+      <section className="bg-night text-white">
         <div className="wrap flex flex-wrap items-center justify-between gap-8 py-16">
           <h2 className="max-w-xl text-[clamp(30px,4vw,48px)] font-extrabold">Your customers are already on WhatsApp. Answer every one of them.</h2>
           <CtaButtons />

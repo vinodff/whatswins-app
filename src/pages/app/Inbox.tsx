@@ -1,10 +1,10 @@
 import clsx from 'clsx'
-import { ArrowLeft, Bot, ClipboardList, FileIcon, Info, CheckCheck, Clock, FileText, Camera, Lock, MessageCircle, Paperclip, Search, Send, Sparkles, StickyNote, Tag, X } from 'lucide-react'
+import { ArrowLeft, Bot, ClipboardList, FileIcon, Info, CheckCheck, Clock, FileText, Camera, Lock, MessageCircle, Paperclip, Search, Send, ShoppingBag, Sparkles, StickyNote, Tag, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { clock, fillVars, inr, timeAgo } from '../../lib/format'
 import { db, sendMessage, useTable } from '../../lib/store'
-import { aiRewrite, aiSuggestReply, mediaUrl, sendForm, sendMedia, type RewriteHow } from '../../lib/actions'
+import { aiRewrite, aiSuggestReply, createPaymentLink, mediaUrl, sendForm, sendMedia, type RewriteHow } from '../../lib/actions'
 import type { Contact, Conversation, Message, Stage, Template } from '../../lib/types'
 import { Avatar, Badge, Button, Modal, Ticks, Toggle, useToast } from '../../components/ui'
 
@@ -118,6 +118,7 @@ function Thread({ convo, contact }: { convo: Conversation; contact?: Contact }) 
   const [info, setInfo] = useState(false)
   const [formOpen, setFormOpen] = useState(false)
   const [uploading, setUploading] = useState(false)
+  const [productOpen, setProductOpen] = useState(false)
   const [aiOpen, setAiOpen] = useState(false)
   const [aiBusy, setAiBusy] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -174,7 +175,7 @@ function Thread({ convo, contact }: { convo: Conversation; contact?: Contact }) 
               <div className={clsx('max-w-[78%] whitespace-pre-line rounded-2xl px-3 py-2 text-[15px] shadow-sm', out ? 'rounded-tr-sm bg-bubble' : 'rounded-tl-sm bg-white')}>
                 {out && m.author && <div className="mb-0.5 text-[12px] font-semibold text-leaf">{m.type === 'template' ? `Template, sent by ${m.author}` : m.author}</div>}
                 <Attachment m={m} />
-                {m.body}
+                <WaText text={m.body} />
                 <div className="mt-1 flex items-center justify-end gap-1 text-[11px] text-ink-3">{clock(m.created_at)}{out && <Ticks status={m.status} />}</div>
               </div>
             </div>
@@ -218,6 +219,7 @@ function Thread({ convo, contact }: { convo: Conversation; contact?: Contact }) 
           }} />
           <button onClick={() => fileRef.current?.click()} disabled={!windowOpen || uploading} className="rounded-full p-2 text-ink-3 hover:bg-mist disabled:opacity-40" aria-label="Attach file" title={uploading ? 'Uploading…' : 'Attach file'}><Paperclip size={20} /></button>
           <button onClick={() => setFormOpen(true)} disabled={!windowOpen} className="rounded-full p-2 text-ink-3 hover:bg-mist disabled:opacity-40" aria-label="Send a form" title="Send a form"><ClipboardList size={20} /></button>
+          <button onClick={() => setProductOpen(true)} disabled={!windowOpen} className="rounded-full p-2 text-ink-3 hover:bg-mist disabled:opacity-40" aria-label="Send a product" title="Send a product"><ShoppingBag size={20} /></button>
           <button onClick={() => setAiOpen((o) => !o)} disabled={(!windowOpen && !note) || aiBusy} aria-expanded={aiOpen} aria-haspopup="menu" className="rounded-full p-2 text-ink-3 hover:bg-mist disabled:opacity-40" aria-label="Write with AI" title={aiBusy ? 'Writing…' : 'Write with AI'}><Sparkles size={20} className={aiBusy ? 'animate-pulse text-leaf' : ''} /></button>
           <textarea
             value={text} onChange={(e) => setText(e.target.value)} rows={text.includes('\n') || text.length > 70 ? 3 : 1} disabled={(!windowOpen && !note) || aiBusy}
@@ -230,6 +232,7 @@ function Thread({ convo, contact }: { convo: Conversation; contact?: Contact }) 
       </div>
       <TemplatePicker open={tplOpen} onClose={() => setTplOpen(false)} convo={convo} contact={contact} />
       <FormPicker open={formOpen} onClose={() => setFormOpen(false)} conversationId={convo.id} />
+      <ProductPicker open={productOpen} onClose={() => setProductOpen(false)} convo={convo} />
       {contact && <Modal open={info} onClose={() => setInfo(false)} title="Contact details"><div className="-mx-5 -my-4"><ContactPanel contact={contact} /></div></Modal>}
     </div>
   )
@@ -338,6 +341,59 @@ function Attachment({ m }: { m: Message }) {
     <a href={url ?? undefined} target="_blank" rel="noreferrer" className="mb-1 flex items-center gap-2 rounded-lg bg-mist px-3 py-2 text-[13px] font-medium"><FileIcon size={16} />{url ? 'Open file' : m.type === 'audio' ? 'Voice note' : 'File'}</a>
   )
   return null
+}
+
+/** WhatsApp formatting: *bold*, _italic_, ~strike~ and `mono`, the way the customer sees it. */
+function WaText({ text }: { text: string }) {
+  const parts = text.split(/(\*[^*\n]+\*|_[^_\n]+_|~[^~\n]+~|`[^`\n]+`)/g)
+  return <>{parts.map((p, i) => {
+    if (p.length > 2 && p[0] === p[p.length - 1]) {
+      const inner = p.slice(1, -1)
+      if (p[0] === '*') return <b key={i}>{inner}</b>
+      if (p[0] === '_') return <i key={i}>{inner}</i>
+      if (p[0] === '~') return <s key={i}>{inner}</s>
+      if (p[0] === '`') return <code key={i} className="font-mono text-[13px]">{inner}</code>
+    }
+    return p
+  })}</>
+}
+
+function ProductPicker({ open, onClose, convo }: { open: boolean; onClose: () => void; convo: Conversation }) {
+  const toast = useToast()
+  const { rows } = useTable('products')
+  const [q, setQ] = useState('')
+  const [busy, setBusy] = useState('')
+  const list = rows.filter((p) => p.active && `${p.name} ${p.sku} ${p.category}`.toLowerCase().includes(q.toLowerCase()))
+  async function share(p: (typeof rows)[number], withLink: boolean) {
+    setBusy(p.id + (withLink ? ':pay' : ''))
+    try {
+      if (withLink) {
+        const r = await createPaymentLink({ contact_id: convo.contact_id, amount: p.price, description: p.name, send: true })
+        if (r.warning) toast(r.warning, 'error'); else toast('Product and payment link sent')
+      } else {
+        const was = p.compare_at && p.compare_at > p.price ? ` (was ${inr(p.compare_at)})` : ''
+        await sendMessage(convo.id, `*${p.name}*\n${inr(p.price)}${was}${p.description ? `\n${p.description}` : ''}\n${p.stock > 0 ? 'In stock. Reply to order.' : 'Out of stock right now. Reply to be told when it is back.'}`)
+        toast('Product sent')
+      }
+      onClose()
+    } catch (e) { toast(e instanceof Error ? e.message : 'Could not send', 'error') } finally { setBusy('') }
+  }
+  return (
+    <Modal open={open} onClose={onClose} title="Send a product" wide>
+      <input className="field mb-3" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search products" aria-label="Search products" />
+      {!list.length && <p className="py-6 text-center text-ink-3">No products yet. Add them in Catalog and orders.</p>}
+      <ul className="divide-y divide-line">
+        {list.map((p) => (
+          <li key={p.id} className="flex flex-wrap items-center gap-3 py-3">
+            <span className="h-10 w-10 shrink-0 rounded-lg" style={{ background: p.color }} aria-hidden />
+            <div className="min-w-0 flex-1"><div className="truncate font-semibold">{p.name}</div><div className="text-sm text-ink-3">{inr(p.price)} · {p.stock > 0 ? `${p.stock} in stock` : 'Out of stock'}</div></div>
+            <Button size="sm" variant="outline" disabled={!!busy} onClick={() => share(p, false)}>{busy === p.id ? 'Sending…' : 'Send details'}</Button>
+            <Button size="sm" disabled={!!busy || p.stock <= 0} onClick={() => share(p, true)}>{busy === p.id + ':pay' ? 'Creating link…' : 'Send with payment link'}</Button>
+          </li>
+        ))}
+      </ul>
+    </Modal>
+  )
 }
 
 function FormPicker({ open, onClose, conversationId }: { open: boolean; onClose: () => void; conversationId: string }) {

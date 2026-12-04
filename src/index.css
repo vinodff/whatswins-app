@@ -25,6 +25,11 @@
   --color-chat: #efeae2;
   --color-marigold: #f2b233;
   --color-rose: #d94a4a;
+  /* night: the premium ground of the home page, the forest after dark */
+  --color-night: #062119;
+  --color-night-2: #0c2f24;
+  --color-night-3: #133d30;
+  --color-tick-glow: #63b3ff;
 }
 
 @layer base {
@@ -70,6 +75,13 @@
 .anim-rise { animation: rise .35s ease-out both; }
 .anim-pop { animation: pop .4s ease-out both; }
 .anim-pulse { animation: pulse-ring 1.2s ease-out 2; }
+
+/* home hero: the message states arrive one by one, then the read ticks turn blue and the rupee lands */
+@keyframes ladder { from { opacity: 0; transform: translateY(.35em) } to { opacity: 1; transform: none } }
+@keyframes tick-read { from { stroke: #8a968f } to { stroke: var(--color-tick-glow) } }
+.ladder-row { animation: ladder .6s cubic-bezier(.2,.7,.2,1) both; }
+.ladder-read path { animation: tick-read .4s ease-out 1.05s both; }
+.ladder-coin { animation: pop .5s ease-out 1.25s both; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

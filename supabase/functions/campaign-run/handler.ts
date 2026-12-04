@@ -1,7 +1,7 @@
 // Starts or continues a broadcast: { campaign_id }. cron-tick also calls runCampaign for scheduled and long campaigns.
 // Sends in paced batches (~60/s, under Meta's 80/s per number). Anything left when time runs out stays queued.
 import { admin, asUser, background, callerOrg, cors, fill, graph, json, templateComponents, tokenFor, waId, type DB } from '../_shared/meta.ts'
-import { accountFor, contactVars, openConversation, type Row } from '../_shared/engine.ts'
+import { accountFor, contactVars, openConversation, type Row, orgActive } from '../_shared/engine.ts'
 import { fetchSheet, normPhone } from '../_shared/sheets.ts'
 
 const PER_SECOND = 60
@@ -41,6 +41,7 @@ export async function rollup(db: DB, c: Row) {
 export async function runCampaign(db: DB, campaignId: string, budgetMs = 120_000) {
   const { data: c } = await db.from('campaigns').select('*').eq('id', campaignId).single()
   if (!c || ['cancelled', 'completed', 'failed'].includes(c.status)) return
+  if (!(await orgActive(db, c.org_id))) { await db.from('campaigns').update({ status: 'failed' }).eq('id', c.id); return }
   const { data: t } = await db.from('templates').select('*').eq('id', c.template_id).single()
   if (!t || t.status !== 'approved') { await db.from('campaigns').update({ status: 'failed' }).eq('id', c.id); return }
   const acct = await accountFor(db, c.org_id)

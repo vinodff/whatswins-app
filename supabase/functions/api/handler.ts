@@ -17,6 +17,9 @@ async function authenticate(db: DB, req: Request): Promise<{ orgId: string; keyI
   if ((u?.count ?? 0) >= 600) return err(429, 'rate_limited', 'Limit is 600 requests a minute per key')
   await db.from('api_usage').upsert({ key_id: k.id, minute, count: (u?.count ?? 0) + 1 }, { onConflict: 'key_id,minute' })
   await db.from('api_keys').update({ last_used_at: new Date().toISOString() }).eq('id', k.id)
+  const { data: o } = await db.from('organizations').select('plan').eq('id', k.org_id).single()
+  const { data: lims } = await db.rpc('plan_limits', { p_plan: o?.plan ?? 'trial' })
+  if (lims && lims.api === false) return err(403, 'plan_required', 'The WhatsWins API is included in the Pro plan. Upgrade in Settings to use it.')
   return { orgId: k.org_id, keyId: k.id, scopes: k.scopes ?? [] }
 }
 

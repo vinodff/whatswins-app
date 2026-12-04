@@ -6,7 +6,7 @@
 //   write_template { brief, category, language }   a template draft that follows Meta's rules
 // The scheduler secret may call { action: 'health' } to check that the key works.
 import { admin, asUser, callerOrg, cors, isSchedulerCall, json } from '../_shared/meta.ts'
-import { aiAnswer, chatTurns, knowledgeText } from '../_shared/engine.ts'
+import { AI_LIMIT, aiAnswer, chatTurns, knowledgeText, takeAiQuota } from '../_shared/engine.ts'
 import { AiError, aiProvider, cleanTurns, llm, parseJson } from '../_shared/ai.ts'
 
 const LANGS: Record<string, string> = { en: 'English', hi: 'Hindi', te: 'Telugu', ta: 'Tamil', kn: 'Kannada', mr: 'Marathi', bn: 'Bengali', ml: 'Malayalam', gu: 'Gujarati' }
@@ -48,6 +48,7 @@ export default async function handler(req: Request): Promise<Response> {
     }
 
     if (!provider) throw new AiError('No AI key is set. Add OPENAI_API_KEY to your Supabase function secrets.')
+    const spend = async () => { if (!(await takeAiQuota(db, me.orgId)).ok) throw new AiError(AI_LIMIT) }
 
     if (body.action === 'suggest_reply') {
       const { data: convo } = await asUser(req).from('conversations').select('id, contact_id').eq('id', body.conversation_id).maybeSingle()
@@ -63,6 +64,7 @@ Reply with the message only.
 Knowledge:
 ${kb || '(none yet)'}`
       const turns = cleanTurns(await chatTurns(db, convo.id, 20), '(The customer has not replied yet. Write a short, friendly follow-up.)')
+      await spend()
       return json({ text: await llm(system, turns, { maxTokens: 1024 }), provider, model })
     }
 
@@ -74,6 +76,7 @@ ${kb || '(none yet)'}`
       const instruction = lang ? `Translate it into ${lang}. Use simple, natural ${lang} that people use on WhatsApp.` : REWRITE[how] ?? REWRITE.polish
       const system = `You edit WhatsApp messages that ${org.name} sends to customers. ${instruction}
 Keep the meaning and every fact, number, link, name and placeholder such as {{1}} exactly as written. Plain text, no markdown. Reply with the rewritten message only.`
+      await spend()
       return json({ text: await llm(system, [{ role: 'user', content: text }], { maxTokens: 1500 }), provider, model })
     }
 
@@ -90,6 +93,7 @@ Rules:
 - marketing: one clear offer or update. The footer must be "Reply STOP to opt out".
 - authentication: the body is exactly "{{1}} is your verification code." translated into ${language}, and no footer.
 Return JSON only: {"name": "lowercase_words_with_underscores", "body": "...", "footer": "... or empty"}`
+      await spend()
       const raw = await llm(system, [{ role: 'user', content: brief }], { maxTokens: 2048, json: true })
       const t = parseJson<{ name?: string; body?: string; footer?: string }>(raw)
       let text = String(t.body ?? '').trim().slice(0, 1024)

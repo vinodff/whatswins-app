@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { inr, num, pct } from '../../lib/format'
 import { useTable } from '../../lib/store'
-import { PageHeader, Panel, Stat, Tabs } from '../../components/ui'
+import { Download } from 'lucide-react'
+import { Button, PageHeader, Panel, Stat, Tabs } from '../../components/ui'
 import { Bars, Lines, Meter } from '../../components/app/Charts'
 import { useAnalytics } from '../../lib/useAnalytics'
 
@@ -20,9 +21,26 @@ export default function Analytics() {
   const teamRows = live && st ? st.team : team.filter((t) => t.status === 'active').map((t, i) => ({ name: t.name, open: t.open_chats, first_reply_minutes: [3, 4, 6][i % 3], resolved: [48, 121, 87][i % 3] }))
   const sources = Object.entries(contacts.reduce<Record<string, number>>((a, c) => ({ ...a, [c.source]: (a[c.source] ?? 0) + 1 }), {})).sort((a, b) => b[1] - a[1]).slice(0, 6)
 
+  function exportCsv() {
+    const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`
+    const lines: unknown[][] = [['WhatsWins analytics', `last ${range} days`, new Date().toLocaleString('en-IN')], [],
+      ['Metric', 'Value'],
+      ['Median first reply (minutes)', live ? st?.first_reply_minutes ?? '' : 4],
+      ['Chats resolved', live ? st?.resolved ?? 0 : 312],
+      ['Broadcasts sent', done.reduce((a, c) => a + c.stats.sent, 0)],
+      ['Broadcast replies', done.reduce((a, c) => a + c.stats.replied, 0)],
+      ['Order revenue (INR)', orders.reduce((a, o) => a + (o.status === 'cancelled' ? 0 : o.total), 0)], [],
+      ['Team member', 'Open chats', 'Resolved', 'Median first reply (min)'], ...teamRows.map((t) => [t.name, t.open, t.resolved, t.first_reply_minutes ?? '']), [],
+      ['Contact source', 'Contacts'], ...sources]
+    const blob = new Blob([lines.map((r) => r.map(esc).join(',')).join('\n')], { type: 'text/csv' })
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob); a.download = `whatswins-analytics-${range}d.csv`; a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+  }
+
   return (
     <div className="mx-auto max-w-[1200px]">
-      <PageHeader title="Analytics" sub="How broadcasts, chatbots and your team turn chats into revenue." actions={<Tabs value={range} onChange={setRange} items={[{ value: '7', label: '7 days' }, { value: '30', label: '30 days' }, { value: '90', label: '90 days' }]} />} />
+      <PageHeader title="Analytics" sub="How broadcasts, chatbots and your team turn chats into revenue." actions={<div className="flex flex-wrap items-center gap-2"><Tabs value={range} onChange={setRange} items={[{ value: '7', label: '7 days' }, { value: '30', label: '30 days' }, { value: '90', label: '90 days' }]} /><Button variant="outline" onClick={exportCsv}><Download size={16} />Export CSV</Button></div>} />
       <Panel className="grid grid-cols-2 divide-line md:grid-cols-4 md:divide-x">
         <Stat label="Median first reply" value={live ? (st?.first_reply_minutes != null ? `${st.first_reply_minutes} min` : '–') : '4 min'} hint={live ? `last ${range} days` : 'Sample'} />
         <Stat label="Chats resolved" value={live ? num(st?.resolved ?? 0) : '312'} hint={live ? `${num(st?.open ?? 0)} open now` : 'Sample'} />

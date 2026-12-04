@@ -3,7 +3,7 @@ import { Plus, Sparkles, Trash } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { PLANS } from '../../content'
-import { aiStatus, aiTestAgent, buyPlan, inviteTeammate, live, type AiStatus } from '../../lib/actions'
+import { aiStatus, aiTestAgent, buyPlan, inviteTeammate, live, planUsage, type AiStatus, type PlanUsage } from '../../lib/actions'
 import { useAuth } from '../../lib/auth'
 import { inr } from '../../lib/format'
 import { db, useTable } from '../../lib/store'
@@ -212,6 +212,8 @@ function BillingTab() {
   const { data, live: isLive } = useAnalytics(30)
   const fees = isLive ? data?.fees ?? {} : { marketing: 3460, utility: 214, authentication: 58 }
   const current = PLANS.find((p) => p.id === org?.plan)
+  const [usage, setUsage] = useState<PlanUsage | null>(null)
+  useEffect(() => { planUsage().then(setUsage).catch(() => setUsage(null)) }, [org?.plan])
   async function buy(planId: string) {
     setBusy(planId)
     try {
@@ -226,6 +228,23 @@ function BillingTab() {
   }
   return (
     <div className="grid gap-4 md:grid-cols-[1.3fr_1fr]">
+      {usage && (
+        <Panel className="p-6 md:col-span-2">
+          <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-lg font-bold">Usage this month</h2>{!usage.active && <span className="rounded-full bg-[#fde4e4] px-3 py-1 text-sm font-semibold text-[#a32020]">Plan not active: messages are paused</span>}</div>
+          <div className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {[['AI replies', usage.ai_replies, usage.limits.ai_replies], ['Chatbot flows', usage.flows, usage.limits.flows], ['Integrations', usage.integrations, usage.limits.integrations], ['Team members', usage.seats, usage.seat_limit]].map(([label, used, limit]) => {
+              const pctUsed = limit ? Math.min(100, Math.round((Number(used) / Number(limit)) * 100)) : 0
+              return (
+                <div key={String(label)}>
+                  <div className="flex justify-between text-[15px]"><span className="text-ink-2">{label}</span><span className="font-semibold tabular-nums">{Number(used).toLocaleString('en-IN')}{limit != null ? ` / ${Number(limit).toLocaleString('en-IN')}` : ''}</span></div>
+                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-mist" role="progressbar" aria-label={`${label} used`} aria-valuenow={pctUsed} aria-valuemin={0} aria-valuemax={100}><div className={clsx('h-full rounded-full', pctUsed >= 90 ? 'bg-rose' : pctUsed >= 70 ? 'bg-marigold' : 'bg-leaf')} style={{ width: limit == null ? '100%' : `${pctUsed}%`, opacity: limit == null ? 0.25 : 1 }} /></div>
+                  <div className="mt-1 text-[12px] text-ink-3">{limit == null ? 'Unlimited on your plan' : pctUsed >= 90 ? 'Almost used up: upgrade for more' : label === 'AI replies' ? 'Resets on the 1st' : 'Included in your plan'}</div>
+                </div>
+              )
+            })}
+          </div>
+        </Panel>
+      )}
       <Panel className="p-6">
         <h2 className="text-lg font-bold">Your plan</h2>
         <p className="mt-2 text-2xl font-extrabold">{org?.plan === 'trial' ? 'Free trial' : current?.name}</p>

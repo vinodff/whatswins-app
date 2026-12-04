@@ -5,17 +5,17 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { MODULES, INDUSTRIES, TRIAL_DAYS } from '../../content'
 import { Logo } from '../ui'
 
-const navLink = ({ isActive }: { isActive: boolean }) =>
-  clsx('rounded-full px-3 py-2 text-[15px] font-medium transition-colors', isActive ? 'text-forest' : 'text-ink-2 hover:text-ink')
+const navLink = (dark: boolean) => ({ isActive }: { isActive: boolean }) =>
+  clsx('rounded-full px-3 py-2 text-[15px] font-medium transition-colors', dark ? (isActive ? 'text-bubble' : 'text-white/75 hover:text-white') : isActive ? 'text-forest' : 'text-ink-2 hover:text-ink')
 
-function Dropdown({ label, children }: { label: string; children: React.ReactNode }) {
+function Dropdown({ label, dark, children }: { label: string; dark: boolean; children: React.ReactNode }) {
   const [open, setOpen] = useState(false)
   return (
     <div className="relative" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
-      <button className="inline-flex items-center gap-1 rounded-full px-3 py-2 text-[15px] font-medium text-ink-2 hover:text-ink" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+      <button className={clsx('inline-flex items-center gap-1 rounded-full px-3 py-2 text-[15px] font-medium', dark ? 'text-white/75 hover:text-white' : 'text-ink-2 hover:text-ink')} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         {label} <ChevronDown size={15} />
       </button>
-      {open && <div className="absolute left-0 top-full z-40 pt-2"><div className="anim-rise w-[560px] rounded-2xl border border-line bg-white p-3 shadow-xl">{children}</div></div>}
+      {open && <div className="absolute left-0 top-full z-40 pt-2"><div className="anim-rise w-[560px] rounded-2xl border border-line bg-white p-3 text-ink shadow-xl">{children}</div></div>}
     </div>
   )
 }
@@ -24,12 +24,14 @@ export function Header() {
   const [open, setOpen] = useState(false)
   const loc = useLocation()
   useEffect(() => setOpen(false), [loc.pathname])
+  const dark = loc.pathname === '/'
+  const quiet = dark ? 'text-white/75 hover:text-white' : 'text-ink-2 hover:text-ink'
   return (
-    <header className="sticky top-0 z-40 border-b border-line bg-white/95 backdrop-blur">
+    <header className={clsx('sticky top-0 z-40 border-b backdrop-blur', dark ? 'border-white/10 bg-night text-white' : 'border-line bg-white/95')}>
       <div className="wrap flex h-16 items-center justify-between gap-4">
-        <Link to="/" aria-label="WhatsWins home"><Logo /></Link>
+        <Link to="/" aria-label="WhatsWins home"><Logo light={dark} /></Link>
         <nav className="hidden items-center lg:flex" aria-label="Main">
-          <Dropdown label="Product">
+          <Dropdown label="Product" dark={dark}>
             <div className="grid grid-cols-2 gap-1">
               {MODULES.map((m) => (
                 <Link key={m.key} to={`/features#${m.key}`} className="rounded-xl p-3 hover:bg-mist">
@@ -39,7 +41,7 @@ export function Header() {
               ))}
             </div>
           </Dropdown>
-          <Dropdown label="Solutions">
+          <Dropdown label="Solutions" dark={dark}>
             <div className="grid grid-cols-2 gap-1">
               {INDUSTRIES.map((i) => (
                 <Link key={i.key} to={`/solutions#${i.key}`} className="rounded-xl p-3 hover:bg-mist">
@@ -49,21 +51,21 @@ export function Header() {
               ))}
             </div>
           </Dropdown>
-          <NavLink to="/pricing" className={navLink}>Pricing</NavLink>
-          <NavLink to="/integrations" className={navLink}>Integrations</NavLink>
-          <NavLink to="/developers" className={navLink}>Developers</NavLink>
+          <NavLink to="/pricing" className={navLink(dark)}>Pricing</NavLink>
+          <NavLink to="/integrations" className={navLink(dark)}>Integrations</NavLink>
+          <NavLink to="/developers" className={navLink(dark)}>Developers</NavLink>
         </nav>
         <div className="hidden items-center gap-2 lg:flex">
-          <Link to="/demo" className="rounded-full px-3 py-2 text-[15px] font-medium text-ink-2 hover:text-ink">Book a demo</Link>
-          <Link to="/login" className="rounded-full px-3 py-2 text-[15px] font-medium text-ink-2 hover:text-ink">Log in</Link>
-          <Link to="/signup" className="inline-flex h-10 items-center rounded-full bg-leaf px-4 text-[15px] font-semibold text-white hover:bg-leaf-2">Start free trial</Link>
+          <Link to="/demo" className={clsx('rounded-full px-3 py-2 text-[15px] font-medium', quiet)}>Book a demo</Link>
+          <Link to="/login" className={clsx('rounded-full px-3 py-2 text-[15px] font-medium', quiet)}>Log in</Link>
+          <Link to="/signup" className={clsx('inline-flex h-10 items-center rounded-full px-4 text-[15px] font-semibold', dark ? 'bg-bubble text-forest hover:bg-white' : 'bg-leaf text-white hover:bg-leaf-2')}>Start free trial</Link>
         </div>
         <button className="rounded-full p-2 lg:hidden" onClick={() => setOpen((o) => !o)} aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open}>
           {open ? <X /> : <Menu />}
         </button>
       </div>
       {open && (
-        <div className="border-t border-line bg-white lg:hidden">
+        <div className="border-t border-line bg-white text-ink lg:hidden">
           <nav className="wrap flex flex-col py-3" aria-label="Mobile">
             {[['/features', 'Product'], ['/solutions', 'Solutions'], ['/pricing', 'Pricing'], ['/integrations', 'Integrations'], ['/developers', 'Developers'], ['/demo', 'Book a demo'], ['/login', 'Log in']].map(([to, l]) => (
               <Link key={to} to={to} className="rounded-xl px-2 py-3 text-lg font-semibold hover:bg-mist">{l}</Link>

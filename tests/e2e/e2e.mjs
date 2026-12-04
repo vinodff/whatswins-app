@@ -358,6 +358,7 @@ const newAcct = await one(`select * from wa_accounts where phone_number_id = 'PN
 ok('new number saved with its limit, token in Vault', newAcct.messaging_tier === '2K / day' && (await rest('rpc/wa_token', { body: { p_account: newAcct.id }, token: SERVICE })).data === 'BUSINESS_TOKEN_CODE1')
 await fn('wa-onboard', { code: 'CODE2', waba_id: 'WABA_CO', phone_number_id: 'PNID_CO', coexistence: true }, tA)
 ok('Coexistence numbers are not re-registered', !(await metaCalls()).some((c) => c.path === '/PNID_CO/register'))
+await q(`update organizations set plan = 'pro' where id = $1`, [O]) // Growth allows 3 integrations; this workspace already uses more
 const ig = await fn('integrations-connect', { action: 'connect', key: 'instagram', credentials: { page_token: 'PAGE_TOKEN' }, settings: { page_id: 'PAGE1', ig_user_id: 'IG_A' } }, tA)
 ok('Instagram connects and subscribes the page', ig.data.connected && (await metaCalls()).some((c) => c.path === '/PAGE1/subscribed_apps'))
 const igRaw = JSON.stringify({ object: 'instagram', entry: [{ id: 'IG_A', time: 1, messaging: [{ sender: { id: 'IGSID9' }, recipient: { id: 'IG_A' }, timestamp: 1, message: { mid: 'igmid1', text: 'Is the green saree in stock?' } }] }] })
@@ -404,6 +405,29 @@ const wt = await fn('ai', { action: 'write_template', brief: 'Diwali sale, 20% o
 ok('write template returns a valid Meta draft', wt.status === 200 && wt.data.name === 'diwali_sale' && wt.data.body.endsWith('{{2}}.') && wt.data.footer === 'Reply STOP to opt out', JSON.stringify(wt.data))
 ok('write template asks OpenAI for JSON', (await calls()).at(-1).body.response_format?.type === 'json_object')
 ok('AI health check works with the scheduler secret only', (await fn('ai', { action: 'health' }, null, { headers: { 'x-cron-secret': cronSecret } })).data.ok === true && (await fn('ai', { action: 'health' }, tA)).status === 403)
+
+section('Plans, limits and quotas')
+const kB = (await fn('api-keys', { name: 'B key' }, tB)).data.key
+await q(`update organizations set trial_ends_at = now() - interval '1 day' where id = $1`, [orgB.id])
+const dead = await call('/functions/v1/whatswins/api/v1/messages', { body: { to: '+919000077777', text: 'hello' }, headers: { authorization: `Bearer ${kB}` } })
+ok('an expired trial cannot send messages', dead.status === 400 && /not active/i.test(dead.data.error?.message ?? ''), JSON.stringify(dead.data))
+await q(`update organizations set plan = 'starter', paid_until = now() + interval '30 days' where id = $1`, [orgB.id])
+const noApi = await call('/functions/v1/whatswins/api/v1/contacts', { method: 'GET', headers: { authorization: `Bearer ${kB}` } })
+ok('the API is limited to the Pro plan', noApi.status === 403 && noApi.data.error?.code === 'plan_required', JSON.stringify(noApi.data))
+for (let i = 1; i <= 3; i++) await rest('flows', { body: { org_id: orgB.id, name: `Flow ${i}` }, token: tB })
+const fourth = await rest('flows', { body: { org_id: orgB.id, name: 'Flow 4' }, token: tB })
+ok('Starter allows 3 chatbot flows, not 4', fourth.status >= 400 && /3 chatbot flows/.test(JSON.stringify(fourth.data)) && (await one(`select count(*) n from flows where org_id = $1`, [orgB.id])).n === 3)
+const firstInt = await fn('integrations-connect', { action: 'connect', key: 'hubspot', credentials: { token: 'pat-1' } }, tB)
+const secondInt = await fn('integrations-connect', { action: 'connect', key: 'indiamart', credentials: { crm_key: 'k' } }, tB)
+ok('Starter allows 1 integration and explains the limit', firstInt.status === 200 && secondInt.status === 400 && /1 connected integration/.test(secondInt.data.error), JSON.stringify(secondInt.data))
+await q(`insert into ai_usage (org_id, month, count) values ($1, date_trunc('month', now())::date, 300) on conflict (org_id, month) do update set count = 300`, [orgB.id])
+const capped = await fn('ai', { action: 'test_agent', question: 'Is COD available?' }, tB)
+const cappedRw = await fn('ai', { action: 'rewrite', text: 'hi there', how: 'polish' }, tB)
+ok('AI stops at the monthly allowance and says why', capped.data.handoff === true && /used up/.test(capped.data.error) && cappedRw.status === 400 && /used up/.test(cappedRw.data.error))
+const usage = (await rest('rpc/plan_usage', { body: {}, token: tB })).data
+ok('plan usage shows the plan, limits and counts', usage?.plan === 'starter' && usage.limits.flows === 3 && usage.flows === 3 && usage.integrations === 1 && usage.ai_replies === 300 && usage.active === true, JSON.stringify(usage))
+const aUse = (await rest('rpc/plan_usage', { body: {}, token: tA })).data
+ok('AI calls are counted against the plan', aUse.ai_replies > 0 && aUse.limits.ai_replies === 10000, JSON.stringify(aUse))
 ok('unknown route returns 404', (await call('/functions/v1/whatswins/nope', {})).status === 404)
 
 console.log(`\n${pass} passed, ${fail} failed`)

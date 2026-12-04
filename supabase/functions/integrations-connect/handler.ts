@@ -56,7 +56,8 @@ export default async function handler(req: Request): Promise<Response> {
     if (key === 'google_sheets' && !/^https:\/\/script\.google\.com\//.test(creds.script_url) && !Deno.env.get('ALLOW_TEST_URLS')) return json({ error: 'Paste the Apps Script web app URL (starts with https://script.google.com/)' }, 400)
 
     await db.rpc('store_integration_secret', { p_integration: row.id, p_secret: JSON.stringify(creds) })
-    await db.from('integrations').update({ connected: true, settings: { ...row.settings, ...settings, connected_at: new Date().toISOString() } }).eq('id', row.id)
+    const { error: limitErr } = await db.from('integrations').update({ connected: true, settings: { ...row.settings, ...settings, connected_at: new Date().toISOString() } }).eq('id', row.id)
+    if (limitErr) return json({ error: limitErr.message }, 400)
     return json({ connected: true, ...urls(me.orgId, key, creds.token) })
   } catch (e) {
     return json({ error: e instanceof Error ? e.message : 'Could not connect' }, 400)

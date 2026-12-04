@@ -176,3 +176,20 @@ export async function aiWriteTemplate(brief: string, category: string, language:
   if (category === 'authentication') return { name: 'login_code', body: '{{1}} is your verification code.', footer: '' }
   return { name: brief.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40) || 'new_message', body: `Hi {{1}}, ${brief.trim().replace(/\.$/, '')}. Reply to this message to know more.`, footer: category === 'marketing' ? 'Reply STOP to opt out' : '' }
 }
+
+// ---------------------------------------------------------------- plan limits and usage
+export interface PlanUsage {
+  plan: string; active: boolean
+  limits: { ai_replies: number | null; flows: number | null; integrations: number | null; api: boolean; instagram: boolean }
+  ai_replies: number; flows: number; integrations: number; seats: number; seat_limit: number
+}
+export async function planUsage(): Promise<PlanUsage> {
+  if (supabase) {
+    const { data, error } = await supabase.rpc('plan_usage')
+    if (error) throw new Error(error.message)
+    return data as PlanUsage
+  }
+  return { plan: 'trial', active: true, limits: { ai_replies: 300, flows: null, integrations: null, api: true, instagram: true }, ai_replies: 42, flows: demoRows('flows').length, integrations: demoRows('integrations').filter((i) => i.connected).length, seats: demoRows('team_members').length, seat_limit: 10 }
+}
+/** Readable message from a Supabase or JS error. */
+export const errorText = (e: unknown, fallback = 'Something went wrong') => (e && typeof e === 'object' && 'message' in e ? String((e as { message: unknown }).message) : fallback)

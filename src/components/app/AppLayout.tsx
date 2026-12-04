@@ -48,6 +48,7 @@ export default function AppLayout() {
   const unread = convos.reduce((a, c) => a + (c.status !== 'resolved' ? c.unread_count : 0), 0)
   useEffect(() => setOpen(false), [loc.pathname])
 
+  const lapsed = org ? (org.plan === 'trial' ? !!org.trial_ends_at && new Date(org.trial_ends_at).getTime() < Date.now() : !!org.paid_until && new Date(org.paid_until).getTime() < Date.now() - 3 * 864e5) : false
   const trialDays = org?.trial_ends_at ? Math.max(0, Math.ceil((new Date(org.trial_ends_at).getTime() - Date.now()) / 864e5)) : null
   const connected = accounts.some((a) => a.status === 'connected')
 
@@ -108,7 +109,8 @@ export default function AppLayout() {
         </div>
         {(demo || trialDays != null || live) && (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line bg-white px-6 py-2 text-sm">
-            {trialDays != null && org?.plan === 'trial' && <span><b>{trialDays} days</b> left in your free trial. <Link to="/app/settings" className="font-semibold text-forest underline">Choose a plan</Link></span>}
+            {lapsed && <span className="font-semibold text-[#a32020]">{org?.plan === 'trial' ? 'Your free trial has ended.' : 'Your plan has expired.'} Messages are paused until you <Link to="/app/settings" className="underline">choose a plan</Link>.</span>}
+            {!lapsed && trialDays != null && org?.plan === 'trial' && <span><b>{trialDays} days</b> left in your free trial. <Link to="/app/settings" className="font-semibold text-forest underline">Choose a plan</Link></span>}
             <span className="text-ink-3">Meta fees this month: <b className="text-ink tabular-nums">{inr(fees, { decimals: 2 })}</b> <span className="hidden sm:inline">(billed by Meta)</span></span>
             {!connected && <Link to="/app/onboarding" className="font-semibold text-tick underline">Connect your WhatsApp number</Link>}
             {demo && <span className="ml-auto flex items-center gap-2 text-ink-3"><Workflow size={14} />Demo mode with sample data <button onClick={resetDemo} className="font-semibold text-forest underline">Reset</button></span>}

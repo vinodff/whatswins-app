@@ -38,8 +38,8 @@ export async function upsertContact(db: DB, orgId: string, phone: string, fields
     const { data } = await db.from('contacts').update(patch).eq('id', c.id).select('*').single()
     return { contact: data ?? c, created: false }
   }
-  const { data, error } = await db.from('contacts').insert({ org_id: orgId, phone, name: fields.name || phone, opted_in_at: now(), last_seen_at: now(), ...fields }).select('*').single()
-  if (error) throw error
+  const { data, error } = await db.from('contacts').insert({ org_id: orgId, phone, opted_in_at: now(), last_seen_at: now(), ...Object.fromEntries(Object.entries(fields).filter(([, v]) => v != null)), name: fields.name || phone }).select('*').single()
+  if (error) throw new Error(error.message)
   return { contact: data, created: true }
 }
 
@@ -62,7 +62,28 @@ export interface SendResult { wamid: string; messageId: string; body: string }
  * Sends one message to a contact and records it in the inbox.
  * Free-form kinds need the 24-hour window to be open; templates work anytime.
  */
+const activeCache = new Map<string, { ok: boolean; at: number }>()
+export const INACTIVE = 'Your WhatsWins plan is not active. Your free trial has ended or a payment is due. Choose a plan in Settings to keep sending messages.'
+/** True while the trial runs or the paid period has not lapsed. Cached for a minute. */
+export async function orgActive(db: DB, orgId: string): Promise<boolean> {
+  const hit = activeCache.get(orgId)
+  if (hit && Date.now() - hit.at < 60_000) return hit.ok
+  const { data, error } = await db.rpc('org_active', { p_org: orgId })
+  const ok = error ? true : data !== false
+  activeCache.set(orgId, { ok, at: Date.now() })
+  return ok
+}
+
+/** Count one AI call against the plan's monthly allowance. */
+export async function takeAiQuota(db: DB, orgId: string): Promise<{ ok: boolean; used?: number; limit?: number | null }> {
+  const { data, error } = await db.rpc('ai_take', { p_org: orgId })
+  if (error || !data) return { ok: true }
+  return data as { ok: boolean; used: number; limit: number | null }
+}
+export const AI_LIMIT = 'Your plan\'s AI replies for this month are used up. Upgrade your plan for more.'
+
 export async function sendToContact(db: DB, orgId: string, contactId: string, out: Outgoing, opts: { author?: string; conversation?: Row; skipWindowCheck?: boolean } = {}): Promise<SendResult> {
+  if (!(await orgActive(db, orgId))) throw new Error(INACTIVE)
   const { data: contact } = await db.from('contacts').select('*').eq('id', contactId).single()
   if (!contact) throw new Error('Contact not found')
   const convo = opts.conversation ?? await openConversation(db, orgId, contactId, String(contact.phone).startsWith('ig:') ? 'instagram' : 'whatsapp')
@@ -496,9 +517,10 @@ export async function chatTurns(db: DB, conversationId: string, limit = 12): Pro
 export async function aiAnswer(db: DB, org: Row, conversationId: string | null, question: string): Promise<{ text: string; handoff: boolean; error?: string }> {
   const { articles, kb } = await knowledgeText(db, org.id)
   if (aiProvider().provider) {
+    if (!(await takeAiQuota(db, org.id)).ok) return { text: '', handoff: true, error: AI_LIMIT }
     const turns = cleanTurns(conversationId ? await chatTurns(db, conversationId) : [{ role: 'user', content: question }], question)
     const system = `You are the WhatsApp assistant for ${org.name}. ${org.settings?.ai_instructions ?? ''}
-Answer only from the knowledge below. Keep replies under 80 words, plain text, no markdown.
+Answer only from the knowledge below. Reply in the language and script the customer writes in (for example English, Hindi, Telugu, Tamil or Hinglish). Keep replies under 80 words, plain text, no markdown.
 If the knowledge does not answer the question, or the customer asks for a person, is upset, or wants to place a complex order, reply with exactly: HANDOFF
 
 Knowledge:

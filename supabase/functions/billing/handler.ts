@@ -9,7 +9,7 @@ const PRICES: Record<string, { monthly: number; yearly: number; seats: number }>
   growth: { monthly: 2999, yearly: 29990, seats: 10 },
   pro: { monthly: 5999, yearly: 59990, seats: 25 },
 }
-const GST = 0.18
+const GST = Math.max(0, Number(Deno.env.get('GST_PERCENT') ?? '18')) / 100  // set GST_PERCENT=0 if you are not GST-registered
 
 export async function activatePlan(db: DB, razorpayOrderId: string, paymentId: string) {
   const { data: p } = await db.from('payments').select('*').eq('razorpay_order_id', razorpayOrderId).maybeSingle()

@@ -5,7 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { num, timeAgo } from '../../lib/format'
 import { db, uid, useTable } from '../../lib/store'
 import type { Flow, FlowNode, FlowNodeConfig, FlowNodeType } from '../../lib/types'
-import { aiTestAgent } from '../../lib/actions'
+import { aiTestAgent, errorText } from '../../lib/actions'
 import { Badge, Button, EmptyState, Modal, PageHeader, Panel, Toggle, useToast } from '../../components/ui'
 
 const kinds: Record<FlowNodeType, { label: string; icon: typeof Bot; color: string; help: string }> = {
@@ -37,10 +37,11 @@ export function Chatbots() {
   const toast = useToast()
   const { rows } = useTable('flows')
   async function create() {
-    const f = await db.insert('flows', {
+    let f
+    try { f = await db.insert('flows', {
       name: 'Untitled flow', trigger_type: 'keyword', trigger_value: 'start', active: false, runs: 0, completion_rate: 0, updated_at: new Date().toISOString(),
       nodes: [{ id: 'n1', type: 'trigger', title: 'Customer sends a keyword', body: 'Keyword: start', x: 40, y: 140, next: ['n2'] }, { id: 'n2', type: 'message', title: 'Reply', body: 'Hi! How can we help you today?', x: 320, y: 140, next: [] }],
-    })
+    }) } catch (e) { toast(errorText(e, 'Could not create the flow'), 'error'); return }
     nav(`/app/chatbots/${f.id}`)
   }
   return (

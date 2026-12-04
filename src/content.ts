@@ -19,25 +19,25 @@ export const PLANS: Plan[] = [
   {
     id: 'starter', name: 'Starter', blurb: 'For shops and solo founders starting on the WhatsApp API.',
     monthly: { INR: 1499, USD: 19 }, yearly: { INR: 14990, USD: 190 }, seats: '5 team members',
-    includes: ['Official Cloud API number setup', 'Shared team inbox', 'Broadcasts to tagged contacts', 'Bulk messages from Google Sheets', 'Contact CRM with tags and stages', '3 chatbot flows', 'Email support'],
+    includes: ['Official Cloud API number setup', 'Shared team inbox', 'Broadcasts to tagged contacts', 'Bulk messages from Google Sheets', 'Contact CRM with tags and stages', '3 chatbot flows', 'AI agent: 300 replies a month', '1 integration', 'Email support'],
     cta: 'Start free trial',
   },
   {
     id: 'growth', name: 'Growth', blurb: 'For teams selling and supporting customers every day.', highlight: true,
     monthly: { INR: 2999, USD: 49 }, yearly: { INR: 29990, USD: 490 }, seats: '10 team members',
-    includes: ['Everything in Starter', 'Unlimited chatbot flows', 'Auto follow-ups and cart recovery', 'WhatsApp Forms', 'Catalog and payment links', 'Instagram DMs in the same inbox', 'Any 3 integrations', 'Priority chat support'],
+    includes: ['Everything in Starter', 'Unlimited chatbot flows', 'Auto follow-ups and cart recovery', 'WhatsApp Forms', 'Catalog and payment links', 'Instagram DMs in the same inbox', 'AI agent: 2,000 replies a month', 'Any 3 integrations', 'Priority chat support'],
     cta: 'Start free trial',
   },
   {
     id: 'pro', name: 'Pro', blurb: 'For brands running automation at scale across stores and channels.',
     monthly: { INR: 5999, USD: 99 }, yearly: { INR: 59990, USD: 990 }, seats: '25 team members',
-    includes: ['Everything in Growth', 'All integrations', 'AI agent trained on your FAQs', 'REST API and webhooks', 'Meta Conversions API events', 'Multiple numbers', 'Dedicated onboarding call'],
+    includes: ['Everything in Growth', 'All integrations', 'AI agent: 10,000 replies a month', 'REST API and webhooks', 'Meta Conversions API events', 'Multiple numbers', 'Dedicated onboarding call'],
     cta: 'Start free trial',
   },
   {
     id: 'enterprise', name: 'Enterprise', blurb: 'Custom setup, security review and SLAs for large teams.',
     monthly: { INR: null, USD: null }, yearly: { INR: null, USD: null }, seats: 'Unlimited team members',
-    includes: ['Everything in Pro', 'Custom CRM and ERP integration', 'Custom development', 'Uptime SLA', 'Named account manager'],
+    includes: ['Everything in Pro', 'Unlimited AI replies', 'Custom CRM and ERP integration', 'Custom development', 'Uptime SLA', 'Named account manager'],
     cta: 'Talk to sales',
   },
 ]
@@ -64,7 +64,8 @@ export const COMPARE_ROWS: { group: string; rows: [string, (boolean | string)[]]
     ['Chatbot flows', ['3', 'Unlimited', 'Unlimited', 'Unlimited']],
     ['Auto follow-ups and cart recovery', [false, true, true, true]],
     ['WhatsApp Forms', [false, true, true, true]],
-    ['AI agent', [false, false, true, true]],
+    ['AI replies a month (OpenAI)', ['300', '2,000', '10,000', 'Unlimited']],
+    ['AI reply drafts, rewrite and translate', [true, true, true, true]],
   ] },
   { group: 'Sales and commerce', rows: [
     ['Contact CRM, tags and stages', [true, true, true, true]],
@@ -72,7 +73,7 @@ export const COMPARE_ROWS: { group: string; rows: [string, (boolean | string)[]]
     ['Meta Conversions API', [false, false, true, true]],
   ] },
   { group: 'Integrations and developers', rows: [
-    ['Shopify, WooCommerce, Zoho, IndiaMART and more', ['–', 'Any 3', 'All', 'All + custom']],
+    ['Shopify, WooCommerce, Zoho, IndiaMART and more', ['Any 1', 'Any 3', 'All', 'All + custom']],
     ['REST API and webhooks', [false, false, true, true]],
     ['Custom development', [false, false, false, true]],
   ] },
