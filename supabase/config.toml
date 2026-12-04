@@ -1,0 +1,7 @@
+# Supabase CLI config for WhatsWins
+project_id = "whatswins"
+
+# One Edge Function serves every route (/functions/v1/whatswins/<route>).
+# Each route checks its own caller: user login, API key, webhook signature or scheduler secret.
+[functions.whatswins]
+verify_jwt = false

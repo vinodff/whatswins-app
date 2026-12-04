@@ -1,0 +1,76 @@
+/*
+  VOICE   plain-spoken, Indian SMB owner talking to customers on WhatsApp; confident, never salesy
+  IDEA    the double read-tick: a message that is read is a customer won. Ticks turn blue as deals close.
+  PICTURE a live conversation running through an automation and landing in the CRM as "Won"
+  COLOUR  white ground, deep forest field (#0f3d2e), bubble green support, read-tick blue as the one sharp accent
+  TYPE    Schibsted Grotesk only: 800 tight for titles, 400/500 for body and UI
+*/
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Schibsted Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-forest: #0f3d2e;
+  --color-forest-2: #164c3a;
+  --color-forest-3: #1f5e48;
+  --color-leaf: #1a8f57;
+  --color-leaf-2: #157a4a;
+  --color-bubble: #d9fdd3;
+  --color-tick: #2e86e8;
+  --color-tick-soft: #e3f0fd;
+  --color-ink: #0e1a15;
+  --color-ink-2: #3d4a44;
+  --color-ink-3: #6b7772;
+  --color-line: #e2e8e4;
+  --color-mist: #f3f6f4;
+  --color-chat: #efeae2;
+  --color-marigold: #f2b233;
+  --color-rose: #d94a4a;
+}
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    font-family: var(--font-sans);
+    color: var(--color-ink);
+    background: #fff;
+    font-size: 16px;
+    line-height: 1.55;
+    overflow-x: clip;
+    -webkit-font-smoothing: antialiased;
+  }
+  * { min-width: 0; }
+  h1, h2, h3 { text-wrap: balance; line-height: 1.08; letter-spacing: -0.02em; }
+  :focus-visible { outline: 2px solid var(--color-tick); outline-offset: 2px; border-radius: 6px; }
+  input, select, textarea { font-size: 16px; }
+  button { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+}
+
+@layer components {
+  .wrap { width: 100%; max-width: 1240px; margin-inline: auto; padding-inline: max(5vw, 16px); }
+  .field {
+    width: 100%; border: 1px solid var(--color-line); background: #fff; border-radius: 10px;
+    padding: 10px 12px; color: var(--color-ink); outline: none; transition: border-color .15s, box-shadow .15s;
+  }
+  .field:focus { border-color: var(--color-leaf); box-shadow: 0 0 0 3px rgb(26 143 87 / .15); }
+  .label { display: block; font-size: 14px; font-weight: 500; color: var(--color-ink-2); margin-bottom: 6px; }
+  .chat-wall {
+    background-color: var(--color-chat);
+    background-image: radial-gradient(rgb(15 61 46 / .06) 1px, transparent 1px);
+    background-size: 14px 14px;
+  }
+  .scroll-x { overflow-x: auto; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+}
+
+@keyframes rise { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
+@keyframes pop { 0% { transform: scale(.6); opacity: 0 } 60% { transform: scale(1.12) } 100% { transform: scale(1); opacity: 1 } }
+@keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 rgb(46 134 232 / .45) } 100% { box-shadow: 0 0 0 12px rgb(46 134 232 / 0) } }
+.anim-rise { animation: rise .35s ease-out both; }
+.anim-pop { animation: pop .4s ease-out both; }
+.anim-pulse { animation: pulse-ring 1.2s ease-out 2; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}

@@ -1,0 +1,127 @@
+# WhatsWins
+
+WhatsApp Business API platform for Indian businesses. It includes a marketing site with a pricing page and a Meta fee calculator, a full dashboard, and a Supabase backend that talks to Meta's WhatsApp Cloud API (Graph API v27.0).
+
+**Stack:** React 19, TypeScript, Vite, Tailwind CSS 4, React Router, Supabase (Postgres with RLS, Auth, Realtime, Vault, Edge Functions).
+
+## Run it now (demo mode)
+
+```bash
+npm install
+npm run dev
+```
+
+With no Supabase keys, the app runs on sample data for a demo saree shop. Any email and password logs in. The data is kept in your browser, and **Reset** in the top bar restores the sample data.
+
+## What works
+
+Everything below is built for real Supabase tables and Meta's Cloud API (Graph API v27.0). The backend passes 104 end-to-end checks in `tests/e2e`, run against stand-ins for Meta and the other services. It has not yet run against a live Meta account (see "Before you go live").
+
+| Area | What it does |
+|---|---|
+| Inbox | Live chats from WhatsApp and Instagram, queues and filters, assignment, private notes, saved replies, 24-hour window guard, templates, attachments (images, PDFs, video), WhatsApp Forms, contact panel. Incoming media is copied to Storage. |
+| Chatbots | Visual builder with buttons, questions (answers saved to the contact), conditions, actions (tag, stage, field, webhook), handoff (named or least-busy teammate), AI reply and form steps. Triggers: keyword, button, ad click, new contact, any message or after hours. |
+| Auto follow-ups | Welcome, away, keyword, unpaid-order reminders (repeating), abandoned carts, order status updates, new leads, Google Sheet rows, form submitted, tag added. |
+| AI (OpenAI gpt-6-luna) | The AI agent answers unassigned chats from your knowledge base and hands off when unsure. Agents can draft a reply, rewrite or translate (English, Hindi, Telugu, Tamil) from the inbox, write templates that follow Meta rules, and test the agent in Settings. |
+| Broadcasts | Tags, all opted-in contacts, a Google Sheet or a CSV; per-contact variables; scheduling; paced sending under Meta's limit; retry of failed sends; live sent, delivered, read and replied counts. STOP always opts people out. |
+| Templates | Editor with Meta's rules, submit for review, approval updates by webhook, refresh from Meta. |
+| Forms | Published as WhatsApp Flows (Flow JSON 7.3); answers saved per contact and to Google Sheets. |
+| Catalog and orders | Products, orders, Razorpay payment links sent in chat, paid status from Razorpay's webhook, Shopify and WooCommerce orders, carts and products. |
+| Integrations | Shopify, WooCommerce, Razorpay, Google Sheets (Apps Script), HubSpot, Zoho CRM, IndiaMART (polled), Justdial and TradeIndia (lead URL), Zapier and Pabbly (lead URL and API), Meta Conversions API, Instagram DMs. Secrets live in Vault. |
+| API and webhooks | REST API with hashed keys and rate limits: messages, contacts, templates, campaigns and OTP send/verify. Signed outgoing webhooks with retries. |
+| Team and billing | Email invites with seat limits and roles, plan checkout with Razorpay (GST included), Meta fee ledger from status webhooks. |
+| Analytics | First reply time, resolved chats, broadcast funnel, revenue by week, team table and contact sources from live data. |
+
+## Server functions
+
+All server code runs as one Supabase Edge Function, `whatswins`, at `https://<project-ref>.supabase.co/functions/v1/whatswins/<route>`. Each route checks who is calling.
+
+| Route | Who calls it |
+|---|---|
+| `wa-webhook` | Meta (WhatsApp and Instagram). Public, signature-checked. |
+| `cron-tick` | pg_cron every minute, with a secret from Vault: automation jobs, outgoing webhooks and CRM sync, scheduled and long broadcasts, IndiaMART and Sheet polling. |
+| `wa-send`, `wa-templates`, `campaign-run`, `forms-publish`, `payments`, `billing`, `integrations-connect`, `api-keys`, `team-invite`, `webhooks-test`, `wa-onboard` | The dashboard, as the signed-in user. |
+| `razorpay-webhook`, `store-webhook`, `lead-webhook` | Razorpay, Shopify/WooCommerce and lead sources. Public, signature or token checked. |
+| `ai` | The dashboard: AI agent test, reply drafts, rewrite and translate, template writer (OpenAI by default). |
+| `api/v1/...` | Your customers' systems, with a `ww_live_` key. |
+
+To redeploy after changing code: `supabase functions deploy whatswins --no-verify-jwt`.
+
+## Connect Supabase
+
+1. Create a project at supabase.com.
+2. Run the migrations: `supabase link --project-ref <ref>`, then `supabase db push`. You can also paste the three files in `supabase/migrations/` into the SQL editor, in date order. They create the tables, security rules, triggers, the private `media` Storage bucket, the analytics function and the scheduler secret.
+3. Copy `.env.example` to `.env.local` and fill in `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
+4. In Authentication, then URL Configuration, add your site URL and `<site>/app` as redirect URLs. Turn on the Google provider if you want Google sign-in.
+5. Restart `npm run dev`. Signing up now creates a real organization, with you as its owner.
+
+The migrations are tested on Postgres 16 by `tests/e2e`, including checks that one organization cannot read or change another's data.
+
+## Connect WhatsApp (Meta Cloud API)
+
+Meta has to approve you before customers can connect their numbers, so start this early:
+
+1. **Verify your business** in Meta Business Settings (GST, Udyam or incorporation documents).
+2. Create a **Business app** in Meta for Developers and add the **WhatsApp** product.
+3. Apply as a **Tech Provider**. App Review needs advanced access to `whatsapp_business_messaging` and `whatsapp_business_management`, plus two demo videos: one sending a message, one creating a template.
+4. Create a **Facebook Login for Business** configuration for Embedded Signup and copy its `config_id`.
+5. Set the function secrets and deploy the function:
+
+```bash
+supabase secrets set META_APP_ID=... META_APP_SECRET=... META_VERIFY_TOKEN=<any random string> SITE_URL=https://your-site
+# optional
+supabase secrets set OPENAI_API_KEY=...               # AI agent, reply drafts, rewrite/translate, template writer
+# Optional: OPENAI_MODEL (default gpt-6-luna), OPENAI_REASONING_EFFORT (default low).
+# GEMINI_API_KEY or ANTHROPIC_API_KEY also work; AI_PROVIDER=openai|gemini|anthropic picks one when several are set.
+supabase secrets set RAZORPAY_KEY_ID=... RAZORPAY_KEY_SECRET=... RAZORPAY_WEBHOOK_SECRET=...   # your own plan billing
+supabase functions deploy whatswins --no-verify-jwt
+```
+
+6. In the Meta app's WhatsApp configuration, set the callback URL to `https://<project-ref>.supabase.co/functions/v1/whatswins/wa-webhook`, use the same verify token, and subscribe to `messages`, `message_template_status_update`, `phone_number_quality_update`, `user_preferences` and (for numbers that also use the WhatsApp Business app) `smb_message_echoes`. For Instagram DMs, subscribe the Instagram `messages` field to the same URL.
+7. For plan billing, add a Razorpay webhook to `https://<project-ref>.supabase.co/functions/v1/whatswins/razorpay-webhook?org=platform` with the `payment.captured` event.
+8. Add `VITE_META_APP_ID` and `VITE_META_CONFIG_ID` to `.env.local`. **Connect your WhatsApp number** then opens Meta's real signup window. It only works in desktop browsers.
+
+### Turn on the scheduler
+
+`cron-tick` does all scheduled work. The third migration turns on `pg_cron` and `pg_net` and stores a random `cron_secret` in Vault. Then run once in the SQL editor:
+
+```sql
+select cron.schedule('whatswins-tick', '* * * * *', $$
+  select net.http_post(
+    url := 'https://<project-ref>.supabase.co/functions/v1/whatswins/cron-tick',
+    headers := jsonb_build_object('Content-Type', 'application/json',
+      'x-cron-secret', (select decrypted_secret from vault.decrypted_secrets where name = 'cron_secret')),
+    body := '{}'::jsonb, timeout_milliseconds := 60000);
+$$);
+```
+
+## Tests
+
+`tests/e2e/run.sh` creates a fresh database from the migrations and runs every route of the function. Each run makes 119 checks, using stand-ins for Meta, Razorpay, Shopify, HubSpot, IndiaMART, OpenAI and Sheets. It needs a local Postgres 16, Node and Deno. The frontend type-checks with `npm run build`.
+
+## Before you go live
+
+- Meta must approve you as a Tech Provider before customers can connect numbers. Until then you can test with numbers in your own Meta business.
+- Check Meta's current per-message rates in `meta_rates` (India rates from October 2026 are seeded) and in `src/content.ts`.
+- On the first IndiaMART sync, check its Pull API date format and response fields against your account's API documentation.
+- The privacy policy and terms pages are drafts for a lawyer to review.
+
+## Deploy the site
+
+On Vercel or Netlify, import the repo with build command `npm run build` and output folder `dist`. Then add the `VITE_*` environment variables. `vercel.json` already routes every path to the app.
+
+## Where to change things
+
+- Plans, prices, trial length and Meta rates: `src/content.ts`
+- Colours and fonts: `src/index.css`
+- Sample data: `src/lib/demo-data.ts`
+- Data layer (Supabase or demo): `src/lib/store.ts`
+- Graph API version: `supabase/functions/_shared/meta.ts`
+
+## Ideas for later
+
+- Instagram comment replies, WhatsApp Calling, and translating a template into several languages in one click.
+- Two-way CRM sync (changes in HubSpot or Zoho flowing back).
+- Meta's 2027 account-model changes: replace `paid_messaging_account_id` with `messaging_account_id` and store WAAC IDs (the `wa_accounts` table already has the columns).
+
+WhatsApp is a trademark of WhatsApp LLC. WhatsWins is independent and not affiliated with Meta.

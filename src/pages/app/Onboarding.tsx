@@ -1,0 +1,106 @@
+import clsx from 'clsx'
+import { Check, Laptop, Smartphone } from 'lucide-react'
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { db, invoke, useTable } from '../../lib/store'
+import { supabase } from '../../lib/supabase'
+import { Button, PageHeader, Panel, useToast } from '../../components/ui'
+
+/*
+  Connects a WhatsApp number with Meta Embedded Signup (v4).
+  Real mode needs VITE_META_APP_ID and VITE_META_CONFIG_ID, plus the wa-onboard Edge Function,
+  which exchanges the short-lived code for a business token within 30 seconds.
+*/
+
+const APP_ID = import.meta.env.VITE_META_APP_ID as string | undefined
+const CONFIG_ID = import.meta.env.VITE_META_CONFIG_ID as string | undefined
+
+declare global { interface Window { FB?: { init: (o: object) => void; login: (cb: (r: { authResponse?: { code?: string } }) => void, o: object) => void }; fbAsyncInit?: () => void } }
+
+function loadFbSdk(): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (window.FB) return resolve()
+    window.fbAsyncInit = () => { window.FB!.init({ appId: APP_ID, autoLogAppEvents: true, xfbml: false, version: 'v27.0' }); resolve() }
+    const s = document.createElement('script')
+    s.src = 'https://connect.facebook.net/en_US/sdk.js'; s.async = true; s.crossOrigin = 'anonymous'; s.onerror = () => reject(new Error('Could not load the Facebook SDK'))
+    document.body.appendChild(s)
+  })
+}
+
+export default function Onboarding() {
+  const toast = useToast()
+  const nav = useNavigate()
+  const { rows: accounts } = useTable('wa_accounts')
+  const [path, setPath] = useState<'coexist' | 'new'>('coexist')
+  const [busy, setBusy] = useState(false)
+  const connected = accounts.some((a) => a.status === 'connected')
+
+  async function start() {
+    setBusy(true)
+    try {
+      if (supabase && APP_ID && CONFIG_ID) {
+        await loadFbSdk()
+        let session: { waba_id?: string; phone_number_id?: string } = {}
+        const onMsg = (ev: MessageEvent) => {
+          if (!String(ev.origin).endsWith('facebook.com')) return
+          try { const d = JSON.parse(ev.data); if (d.type === 'WA_EMBEDDED_SIGNUP' && d.data) session = d.data } catch { /* not ours */ }
+        }
+        window.addEventListener('message', onMsg)
+        window.FB!.login(async (r) => {
+          window.removeEventListener('message', onMsg)
+          const code = r.authResponse?.code
+          if (!code) { toast('Signup was closed before finishing', 'error'); setBusy(false); return }
+          try { await invoke('wa-onboard', { code, ...session, coexistence: path === 'coexist' }); toast('Number connected'); nav('/app') }
+          catch (e) { toast(e instanceof Error ? e.message : 'Could not connect the number', 'error') }
+          setBusy(false)
+        }, {
+          config_id: CONFIG_ID, response_type: 'code', override_default_response_type: true,
+          extras: { setup: {}, sessionInfoVersion: '3', ...(path === 'coexist' ? { featureType: 'whatsapp_business_app_onboarding' } : {}) },
+        })
+        return
+      }
+      // demo: pretend Meta returned a connected number
+      await new Promise((r) => setTimeout(r, 1200))
+      if (!connected) await db.insert('wa_accounts', { display_name: 'My Business', phone: '+91 90000 10001', waba_id: '1029384757', phone_number_id: '5647382911', quality: 'green', messaging_tier: '250 / day', verified_name_status: 'pending', status: 'connected', coexistence: path === 'coexist' })
+      toast('Number connected (demo)'); nav('/app')
+    } catch (e) { toast(e instanceof Error ? e.message : 'Signup failed', 'error') }
+    finally { if (!supabase) setBusy(false) }
+  }
+
+  const steps = [
+    ['Log in to Facebook', 'Use the account that manages your business.'],
+    ['Pick or create a business portfolio', 'This is where Meta keeps your WhatsApp account.'],
+    [path === 'coexist' ? 'Scan the QR code with the WhatsApp Business app' : 'Add your number and verify it by OTP', path === 'coexist' ? 'Your last 6 months of chats and contacts can come across.' : 'The number must not be active on any WhatsApp app.'],
+    ['Add a payment method in Meta', 'Meta bills its message fees to this card. WhatsWins shows the costs at cost.'],
+  ]
+
+  return (
+    <div className="mx-auto max-w-[900px]">
+      <PageHeader title="Connect your WhatsApp number" sub="This uses Meta’s official signup window. It takes about 10 minutes and needs a desktop browser." />
+      {connected && <p className="mb-4 rounded-xl bg-bubble px-4 py-3 text-forest"><Check className="mr-1 inline" size={18} />A number is already connected. You can add another one below.</p>}
+      <div className="grid gap-3 sm:grid-cols-2">
+        {([['coexist', Smartphone, 'Use my current number', 'Keep using the WhatsApp Business app on your phone. WhatsWins adds the team inbox and automation.'], ['new', Laptop, 'Use a new number', 'Best for high volume: up to 80 messages a second and every API feature.']] as const).map(([v, Icon, t, d]) => (
+          <button key={v} onClick={() => setPath(v)} aria-pressed={path === v} className={clsx('rounded-2xl border-2 bg-white p-5 text-left', path === v ? 'border-forest' : 'border-line')}>
+            <Icon className="text-leaf" /><div className="mt-2 text-lg font-bold">{t}</div><p className="mt-1 text-ink-2">{d}</p>
+          </button>
+        ))}
+      </div>
+      <Panel className="mt-6 p-6">
+        <h2 className="text-lg font-bold">What happens next</h2>
+        <ol className="mt-4 space-y-4">
+          {steps.map(([t, d], i) => (
+            <li key={t} className="flex gap-4"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-forest font-bold text-white">{i + 1}</span><div><div className="font-semibold">{t}</div><div className="text-ink-2">{d}</div></div></li>
+          ))}
+        </ol>
+        <Button size="lg" className="mt-6" disabled={busy} onClick={start}>{busy ? 'Waiting for Meta…' : 'Continue with Facebook'}</Button>
+        {!(APP_ID && CONFIG_ID) && <p className="mt-3 text-sm text-ink-3">Meta app keys aren’t set, so this connects a sample number. Add VITE_META_APP_ID and VITE_META_CONFIG_ID to use real Embedded Signup.</p>}
+      </Panel>
+      <Panel className="mt-6 p-6">
+        <h2 className="text-lg font-bold">To unlock higher limits</h2>
+        <ul className="mt-3 space-y-2 text-ink-2">
+          {['Verify your business in Meta Business Settings with your GST certificate, Udyam or incorporation documents.', 'Use the same business name and address on your documents and your website.', 'New accounts can message 250 new customers a day; verification raises this to 2,000 and more.'].map((t) => <li key={t} className="flex gap-2"><Check size={18} className="mt-0.5 shrink-0 text-leaf" />{t}</li>)}
+        </ul>
+      </Panel>
+    </div>
+  )
+}
