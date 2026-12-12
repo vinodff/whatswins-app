@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "build:demo": "vite build --mode demo --outDir dist-demo",
     "test": "npm run test:unit && npm run test:e2e",
-    "test:unit": "deno test --no-lock -A tests/unit",
+    "test:unit": "deno test --no-lock --node-modules-dir=none -A tests/unit",
     "test:e2e": "bash tests/e2e/run.sh",
     "test:ui": "node tests/ui/smoke.mjs"
   },

@@ -26,7 +26,7 @@ jobs:
       - name: Lint
         run: npx oxlint
       - name: Type-check the server
-        run: deno check --no-lock supabase/functions/whatswins/index.ts
+        run: deno check --no-lock --node-modules-dir=none supabase/functions/whatswins/index.ts
       - name: Unit tests
         run: npm run test:unit
 

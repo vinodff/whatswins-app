@@ -25,7 +25,7 @@ jobs:
         with:
           deno-version: v2.x
       - name: Type-check the server code
-        run: deno check --no-lock supabase/functions/whatswins/index.ts
+        run: deno check --no-lock --node-modules-dir=none supabase/functions/whatswins/index.ts
       - name: Check the access token is set
         if: env.SUPABASE_ACCESS_TOKEN == ''
         run: echo "::warning::Skipping the deploy. Add the SUPABASE_ACCESS_TOKEN secret in Settings > Secrets and variables > Actions to deploy automatically."
