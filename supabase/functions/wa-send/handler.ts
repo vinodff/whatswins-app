@@ -22,6 +22,8 @@ export default async function handler(req: Request): Promise<Response> {
     const out: Outgoing =
       b.type === 'template' ? { kind: 'template', templateId: b.template_id, vars: b.variables ?? {} }
       : b.type === 'media' ? { kind: 'media', mediaType: b.media_type ?? 'document', storagePath: b.storage_path, caption: b.body, filename: b.filename }
+      : b.type === 'image_link'
+      ? { kind: 'image_link' as const, link: String(b.link ?? ''), caption: b.body ? String(b.body) : undefined }
       : b.type === 'form' ? { kind: 'form', formId: b.form_id, text: b.body }
       : { kind: 'text', text: String(b.body ?? '') }
     if (out.kind === 'text' && !out.text.trim()) return json({ error: 'Message is empty' }, 400)

@@ -120,6 +120,8 @@ function AiTab() {
   const { rows } = useTable('knowledge_articles')
   const [on, setOn] = useState(!!org?.settings?.ai_enabled)
   const [instr, setInstr] = useState(org?.settings?.ai_instructions ?? '')
+  const [actions, setActions] = useState(org?.settings?.ai_actions !== false)
+  const [digest, setDigest] = useState({ enabled: !!org?.settings?.digest?.enabled, phone: org?.settings?.digest?.phone ?? '', hour: org?.settings?.digest?.hour ?? 9 })
   const [status, setStatus] = useState<AiStatus | null>(null)
   const [q, setQ] = useState('')
   const [asking, setAsking] = useState(false)
@@ -140,12 +142,25 @@ function AiTab() {
   return (
     <div className="space-y-4">
       <Panel className="p-6">
-        <div className="flex items-center justify-between gap-4"><div><h2 className="text-lg font-bold">AI agent</h2><p className="text-ink-2">Answers chats nobody is handling, using only your knowledge base. When unsure it hands the chat to your team.</p></div><Toggle label="AI agent on" checked={on} onChange={setOn} /></div>
+        <div className="flex items-center justify-between gap-4"><div><h2 className="text-lg font-bold">AI agent</h2><p className="text-ink-2">Answers chats nobody is handling, in the customer's language. It uses only your knowledge base, catalog and booking hours, and hands the chat to your team when unsure.</p></div><Toggle label="AI agent on" checked={on} onChange={setOn} /></div>
         <label className="mt-4 block"><span className="label">How it should talk</span><textarea className="field" rows={2} value={instr} onChange={(e) => setInstr(e.target.value)} placeholder="Be friendly and brief. Reply in Telugu if the customer writes in Telugu." /></label>
-        <Button className="mt-4" onClick={async () => { await updateOrg({ settings: { ...org!.settings, ai_enabled: on, ai_instructions: instr } }); toast(on ? 'AI agent is on' : 'AI agent is off') }}>Save</Button>
+        <label className="mt-4 flex items-start gap-3 rounded-xl bg-mist p-3">
+          <input type="checkbox" className="mt-1" checked={actions} onChange={(e) => setActions(e.target.checked)} />
+          <span><span className="font-semibold">Let the AI agent take actions</span><span className="block text-[15px] text-ink-2">Search your catalog and send product photos and payment links, save customer details, book appointments in your <a href="/app/bookings" className="underline">booking hours</a>, schedule follow-ups and leave notes for your team. Needs OpenAI.</span></span>
+        </label>
+        <Button className="mt-4" onClick={async () => { await updateOrg({ settings: { ...org!.settings, ai_enabled: on, ai_instructions: instr, ai_actions: actions } }); toast(on ? 'AI agent is on' : 'AI agent is off') }}>Save</Button>
         {live() && status && (status.provider
           ? <p className="mt-3 flex items-center gap-1.5 text-sm text-ink-2"><span className="h-2 w-2 rounded-full bg-leaf" />Connected to {status.provider === 'openai' ? 'OpenAI' : status.provider === 'gemini' ? 'Google Gemini' : 'Anthropic Claude'} ({status.model}).</p>
           : <p className="mt-3 text-sm text-[#8a5a00]">No AI key yet. Add OPENAI_API_KEY in your Supabase function secrets. Until then, replies come from the closest matching article.</p>)}
+      </Panel>
+      <Panel className="p-6">
+        <div className="flex items-center justify-between gap-4"><div><h2 className="text-lg font-bold">Daily digest on WhatsApp</h2><p className="text-ink-2">Every morning: new contacts, chats waiting, today's bookings, follow-ups that need you and paid orders.</p></div><Toggle label="Daily digest" checked={digest.enabled} onChange={(v) => setDigest((d) => ({ ...d, enabled: v }))} /></div>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <label><span className="label">Send to this WhatsApp number</span><input className="field" value={digest.phone} onChange={(e) => setDigest((d) => ({ ...d, phone: e.target.value }))} placeholder="+91 98765 43210" /></label>
+          <label><span className="label">At</span><select className="field" value={digest.hour} onChange={(e) => setDigest((d) => ({ ...d, hour: Number(e.target.value) }))}>{[6, 7, 8, 9, 10, 11, 12, 18, 20, 21].map((h) => <option key={h} value={h}>{h < 12 ? `${h} am` : h === 12 ? '12 pm' : `${h - 12} pm`}</option>)}</select></label>
+        </div>
+        <p className="mt-2 text-[13px] text-ink-3">WhatsApp delivers it when that number has messaged your business number in the last 24 hours. Send a quick "hi" from it each day, or read the digest on your dashboard.</p>
+        <Button className="mt-4" onClick={async () => { await updateOrg({ settings: { ...org!.settings, digest } }); toast(digest.enabled ? 'Daily digest is on' : 'Daily digest is off') }}>Save digest</Button>
       </Panel>
       <Panel className="p-6">
         <h2 className="flex items-center gap-2 text-lg font-bold"><Sparkles size={18} className="text-leaf" />Try the AI agent</h2>

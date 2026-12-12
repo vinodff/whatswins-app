@@ -1,6 +1,6 @@
 import clsx from 'clsx'
 import {
-  ChartColumn, Bot, ClipboardList, CodeXml, FileText, Inbox, LayoutDashboard, LogOut, Megaphone, Menu, Plug, Settings, ShoppingBag, Users, Workflow, X, Zap,
+  CalendarDays, ChartColumn, Bot, ClipboardList, CodeXml, FileText, Inbox, LayoutDashboard, LogOut, Megaphone, Menu, Plug, Settings, ShoppingBag, Users, Workflow, X, Zap,
 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
@@ -27,6 +27,7 @@ const groups: { label: string; items: { to: string; label: string; icon: typeof 
   ] },
   { label: 'Sales', items: [
     { to: '/app/commerce', label: 'Catalog and orders', icon: ShoppingBag },
+    { to: '/app/bookings', label: 'Bookings and follow-ups', icon: CalendarDays },
     { to: '/app/analytics', label: 'Analytics', icon: ChartColumn },
   ] },
   { label: 'Connect', items: [

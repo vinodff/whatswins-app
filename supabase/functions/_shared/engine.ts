@@ -2,6 +2,7 @@
 // Used by wa-webhook (incoming messages), wa-send (agents), cron-tick (scheduled work) and the public API.
 import { fill, graph, inBusinessHours, templateComponents, tokenFor, waId, type DB } from './meta.ts'
 import { aiProvider, cleanTurns, llm, type Turn } from './ai.ts'
+import { agentReply } from './agent.ts'
 
 export type Row = Record<string, any>
 const now = () => new Date().toISOString()
@@ -55,6 +56,7 @@ export type Outgoing =
   | { kind: 'template'; templateName?: string; templateId?: string; vars?: Record<string, string> }
   | { kind: 'media'; mediaType: 'image' | 'document' | 'video' | 'audio'; storagePath: string; caption?: string; filename?: string }
   | { kind: 'form'; formId: string; text?: string }
+  | { kind: 'image_link'; link: string; caption?: string }
 
 export interface SendResult { wamid: string; messageId: string; body: string }
 
@@ -117,6 +119,12 @@ export async function sendToContact(db: DB, orgId: string, contactId: string, ou
     type = 'template'
     meta.template = t.name
     payload = { type: 'template', template: { name: t.name, language: { code: t.language }, components: templateComponents(t.body, vars, t.buttons) } }
+  } else if (out.kind === 'image_link') {
+    if (!/^https:\/\//.test(out.link)) throw new Error('Image links must start with https://')
+    body = out.caption || '[Image]'
+    type = 'image'
+    meta.image_url = out.link
+    payload = { type: 'image', image: { link: out.link, ...(out.caption ? { caption: out.caption.slice(0, 1024) } : {}) } }
   } else if (out.kind === 'media') {
     const { data: file, error } = await db.storage.from('media').download(out.storagePath)
     if (error || !file) throw new Error('Attachment not found')
@@ -284,9 +292,9 @@ export async function handleInbound(db: DB, ev: Inbound) {
 
   // 7. AI agent for unowned chats
   if (settings.ai_enabled && !humanOwned) {
-    const ans = await aiAnswer(db, ev.org, ev.convo.id, text)
-    if (ans.handoff) await handoff(db, ev, 'The AI agent was not sure, so this chat was handed to the team.')
-    else await safeSend(db, ev, { kind: 'text', text: ans.text }, 'AI agent')
+    const ans = await agentReply(db, ev.org, { contact: ev.contact, convo: ev.convo }, text)
+    if (ans.text) await safeSend(db, ev, { kind: 'text', text: ans.text }, 'AI agent')
+    if (ans.handoff) await handoff(db, ev, handoffNote(ans))
     return ans.handoff ? 'ai_handoff' : 'ai'
   }
   return 'none'
@@ -400,9 +408,9 @@ async function execute(db: DB, ev: Inbound, flow: Row, run: Row, nodeId: string 
         await handoff(db, ev, fill(node.body || 'Handed to the team', ctx), cfg.assign_to)
         await finish(db, ev, run, 'handed_off'); return
       case 'ai': {
-        const ans = await aiAnswer(db, ev.org, ev.convo.id, ev.text)
-        if (ans.handoff) { await handoff(db, ev, 'The AI agent was not sure, so this chat was handed to the team.'); await finish(db, ev, run, 'handed_off'); return }
-        await sendToContact(db, ev.org.id, ev.contact.id, { kind: 'text', text: ans.text }, { conversation: ev.convo, author: 'AI agent' })
+        const ans = await agentReply(db, ev.org, { contact: ev.contact, convo: ev.convo }, ev.text)
+        if (ans.text) await sendToContact(db, ev.org.id, ev.contact.id, { kind: 'text', text: ans.text }, { conversation: ev.convo, author: 'AI agent' })
+        if (ans.handoff) { await handoff(db, ev, handoffNote(ans)); await finish(db, ev, run, 'handed_off'); return }
         id = node.next?.[0]; continue
       }
       default:
@@ -450,6 +458,9 @@ async function applyAction(db: DB, ev: Inbound, cfg: Row, ctx: Row) {
 }
 
 /** Assign the chat to a person (named, or round-robin among active agents) and stop the bot. */
+const handoffNote = (a: { reason?: string; error?: string }) =>
+  a.error ? `The AI agent could not reply (${a.error}), so this chat was handed to the team.` : a.reason ? `The AI agent handed this chat to the team: ${a.reason}.` : 'The AI agent was not sure, so this chat was handed to the team.'
+
 export async function handoff(db: DB, ev: Inbound, note: string, assignTo?: string) {
   let assignee: string | null = null
   const { data: team } = await db.from('team_members').select('id, name').eq('org_id', ev.org.id).eq('status', 'active')

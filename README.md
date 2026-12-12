@@ -15,14 +15,17 @@ With no Supabase keys, the app runs on sample data for a demo saree shop. Any em
 
 ## What works
 
-Everything below is built for real Supabase tables and Meta's Cloud API (Graph API v27.0). The backend passes 126 end-to-end checks in `tests/e2e`, run against stand-ins for Meta and the other services. It has not yet run against a live Meta account (see "Before you go live").
+Everything below is built for real Supabase tables and Meta's Cloud API (Graph API v27.0). The backend passes 148 end-to-end checks in `tests/e2e`, run against stand-ins for Meta and the other services. It has not yet run against a live Meta account (see "Before you go live").
 
 | Area | What it does |
 |---|---|
 | Inbox | Live chats from WhatsApp and Instagram, queues and filters, assignment, private notes, saved replies, 24-hour window guard, templates, attachments (images, PDFs, video), WhatsApp Forms, contact panel. Incoming media is copied to Storage. |
 | Chatbots | Visual builder with buttons, questions (answers saved to the contact), conditions, actions (tag, stage, field, webhook), handoff (named or least-busy teammate), AI reply and form steps. Triggers: keyword, button, ad click, new contact, any message or after hours. |
-| Auto follow-ups | Welcome, away, keyword, unpaid-order reminders (repeating), abandoned carts, order status updates, new leads, Google Sheet rows, form submitted, tag added. |
-| AI (OpenAI gpt-6-luna) | The AI agent answers unassigned chats from your knowledge base, in the customer's own language and script, and hands off when unsure. Agents can draft a reply, rewrite or translate (English, Hindi, Telugu, Tamil) from the inbox, write templates that follow Meta rules, and test the agent in Settings. |
+| Auto follow-ups | Welcome, away, keyword, unpaid-order reminders (repeating), abandoned carts, order status updates, new leads, Google Sheet rows, form submitted, tag added, booking reminders and booking confirmed/cancelled. Any of them can be a **drip sequence** of several messages that stops when the customer replies. |
+| AI agent (OpenAI gpt-6-luna) | Answers unassigned chats in the customer's own language and **takes actions** with OpenAI tool calling: searches the catalog, sends product photos and Razorpay payment links, saves the customer's name, email, stage, tags and requirements, checks free times and books appointments, schedules follow-ups, leaves notes for the team and hands over with a reason. Agents can draft a reply, rewrite or translate from the inbox and write templates that follow Meta's rules. "Try the AI agent" runs the same actions in test mode. |
+| Bookings | Booking hours (days, times, slot length, notice, services, auto-confirm), free-slot checking, no double bookings (enforced by the database), a bookings list to confirm, cancel or mark missed, reminders before confirmed bookings. |
+| Follow-ups | Scheduled by the AI agent or from the inbox. Sent automatically inside WhatsApp's 24-hour window, otherwise flagged as a task for the team. |
+| Daily digest | Morning summary of new contacts, waiting chats, today's bookings, follow-ups that need you, paid orders and failed messages, sent to the owner's WhatsApp. |
 | Broadcasts | Tags, all opted-in contacts, a Google Sheet or a CSV; per-contact variables; scheduling; paced sending under Meta's limit; retry of failed sends; live sent, delivered, read and replied counts. STOP always opts people out. |
 | Templates | Editor with Meta's rules, submit for review, approval updates by webhook, refresh from Meta. |
 | Forms | Published as WhatsApp Flows (Flow JSON 7.3); answers saved per contact and to Google Sheets. |
@@ -99,7 +102,7 @@ $$);
 
 ## Tests
 
-`tests/e2e/run.sh` creates a fresh database from the migrations and runs every route of the function. Each run makes 126 checks, using stand-ins for Meta, Razorpay, Shopify, HubSpot, IndiaMART, OpenAI and Sheets. It needs a local Postgres 16, Node and Deno. The frontend type-checks with `npm run build`.
+`tests/e2e/run.sh` creates a fresh database from the migrations and runs every route of the function. Each run makes 148 checks, using stand-ins for Meta, Razorpay, Shopify, HubSpot, IndiaMART, OpenAI and Sheets. It needs a local Postgres 16, Node and Deno. The frontend type-checks with `npm run build`.
 
 ## Before you go live
 
@@ -107,6 +110,10 @@ $$);
 - Check Meta's current per-message rates in `meta_rates` (India rates from October 2026 are seeded) and in `src/content.ts`.
 - On the first IndiaMART sync, check its Pull API date format and response fields against your account's API documentation.
 - The privacy policy and terms pages are drafts for a lawyer to review.
+
+## Deploy the server automatically
+
+`.github/workflows/deploy-supabase.yml` type-checks and deploys the `whatswins` function on every push to `main` that changes `supabase/functions`. Add a repository secret `SUPABASE_ACCESS_TOKEN` (Supabase dashboard > Account > Access tokens) once. Database migrations are applied separately (`supabase db push`, or the SQL editor).
 
 ## Deploy the site
 

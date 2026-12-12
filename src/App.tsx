@@ -16,6 +16,7 @@ import Templates from './pages/app/Templates'
 import { ChatbotBuilder, Chatbots } from './pages/app/Chatbots'
 import Forms from './pages/app/Forms'
 import Commerce from './pages/app/Commerce'
+import Bookings from './pages/app/Bookings'
 import Automations from './pages/app/Automations'
 import Analytics from './pages/app/Analytics'
 import { AppIntegrations, DevelopersSettings } from './pages/app/Connect'
@@ -65,6 +66,7 @@ export default function App() {
               <Route path="forms" element={<Forms />} />
               <Route path="commerce" element={<Commerce />} />
               <Route path="automations" element={<Automations />} />
+              <Route path="bookings" element={<Bookings />} />
               <Route path="analytics" element={<Analytics />} />
               <Route path="integrations" element={<AppIntegrations />} />
               <Route path="developers" element={<DevelopersSettings />} />

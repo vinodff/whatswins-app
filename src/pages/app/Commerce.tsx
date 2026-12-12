@@ -80,7 +80,7 @@ function ProductModal({ p, onClose }: { p: Product | null; onClose: () => void }
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>
-    const row = { name: f.name, sku: f.sku, price: Number(f.price), compare_at: f.compare_at ? Number(f.compare_at) : null, stock: Number(f.stock), category: f.category, description: f.description, active, color: f.color }
+    const row = { name: f.name, sku: f.sku, price: Number(f.price), compare_at: f.compare_at ? Number(f.compare_at) : null, stock: Number(f.stock), category: f.category, description: f.description, active, color: f.color, image_url: f.image_url?.trim() || null }
     if (p) await db.update('products', p.id, row); else await db.insert('products', row)
     toast(p ? 'Product saved' : 'Product added'); onClose()
   }
@@ -95,6 +95,7 @@ function ProductModal({ p, onClose }: { p: Product | null; onClose: () => void }
         <label><span className="label">Category</span><input name="category" defaultValue={p?.category ?? 'Silk'} className="field" /></label>
         <label><span className="label">Swatch colour</span><input name="color" type="color" defaultValue={p?.color ?? '#7a1f2b'} className="field h-11 p-1" /></label>
         <label className="sm:col-span-2"><span className="label">Description</span><textarea name="description" rows={2} defaultValue={p?.description} className="field" /></label>
+        <label className="sm:col-span-2"><span className="label">Photo link (https, optional). Your team and the AI agent send this photo on WhatsApp.</span><input name="image_url" type="url" pattern="https://.*" defaultValue={p?.image_url ?? ''} className="field" placeholder="https://yourstore.com/images/product.jpg" /></label>
         <label className="flex items-center gap-3 sm:col-span-2"><Toggle label="Show in WhatsApp catalog" checked={active} onChange={setActive} />Show in WhatsApp catalog</label>
         <div className="flex justify-between sm:col-span-2">{p ? <Button type="button" variant="ghost" className="text-rose" onClick={async () => { await db.remove('products', p.id); onClose() }}>Delete</Button> : <span />}<Button>{p ? 'Save product' : 'Add product'}</Button></div>
       </form>

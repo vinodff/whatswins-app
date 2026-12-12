@@ -121,6 +121,7 @@ export interface Product extends Base {
   active: boolean
   color: string
   description?: string
+  image_url?: string | null
 }
 
 export interface OrderItem { product_id: string; name: string; qty: number; price: number }
@@ -135,7 +136,7 @@ export interface Order extends Base {
 
 export interface Automation extends Base {
   name: string
-  kind: 'welcome' | 'away' | 'keyword' | 'follow_up' | 'abandoned_cart' | 'sheet_row' | 'form_submitted' | 'tag_added' | 'order_update' | 'new_lead'
+  kind: 'welcome' | 'away' | 'keyword' | 'follow_up' | 'abandoned_cart' | 'sheet_row' | 'form_submitted' | 'tag_added' | 'order_update' | 'new_lead' | 'appointment_reminder' | 'appointment_update'
   active: boolean
   config: Record<string, any>
   runs: number
@@ -183,7 +184,10 @@ export interface Organization {
   trial_ends_at: string | null
   seats: number
   business_hours: { start: string; end: string; days: number[]; timezone: string }
-  settings: { away_message?: string; ai_enabled?: boolean; ai_instructions?: string; round_robin?: boolean }
+  settings: { away_message?: string; ai_enabled?: boolean; ai_instructions?: string; round_robin?: boolean
+    ai_actions?: boolean
+    booking?: Record<string, any>
+    digest?: { enabled?: boolean; phone?: string; hour?: number } }
   paid_until?: string | null
 }
 
@@ -200,6 +204,36 @@ export interface Analytics {
   team: { name: string; open: number; resolved: number; first_reply_minutes: number | null }[]
   sources: { source: string; count: number }[]
   fees: Record<string, number>
+}
+
+export interface Appointment extends Base {
+  contact_id: string | null
+  conversation_id: string | null
+  service: string
+  starts_at: string
+  ends_at: string
+  status: 'requested' | 'confirmed' | 'cancelled' | 'completed' | 'no_show'
+  notes: string
+  source: 'team' | 'ai' | 'api'
+}
+export interface Followup extends Base {
+  contact_id: string
+  conversation_id: string | null
+  due_at: string
+  message: string
+  note: string
+  status: 'pending' | 'sent' | 'due' | 'done' | 'cancelled' | 'failed'
+  source: 'team' | 'ai'
+  created_by: string
+  last_error?: string | null
+  sent_at?: string | null
+}
+export interface Digest extends Base {
+  day: string
+  summary: Record<string, number>
+  text: string
+  sent: boolean
+  error?: string | null
 }
 
 export interface TableMap {
@@ -221,5 +255,8 @@ export interface TableMap {
   integrations: Integration
   wa_accounts: WaAccount
   knowledge_articles: KnowledgeArticle
+  appointments: Appointment
+  followups: Followup
+  digests: Digest
 }
 export type TableName = keyof TableMap

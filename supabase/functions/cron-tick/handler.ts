@@ -1,7 +1,10 @@
 // Runs every minute from pg_cron (service role). Does all scheduled work:
-// automation jobs, outgoing events, scheduled and long broadcasts, lead polling, sheet rows, stale chatbot runs.
+// automation jobs (incl. drip steps and booking reminders), follow-up tasks, the daily digest, outgoing events,
+// scheduled and long broadcasts, lead polling, sheet rows, stale chatbot runs.
 import { admin, cors, isSchedulerCall, json, type DB } from '../_shared/meta.ts'
-import { contactVars, sendToContact, templateVars, upsertContact, type Row } from '../_shared/engine.ts'
+import { contactVars, openConversation, sendToContact, systemNote, templateVars, upsertContact, type Row } from '../_shared/engine.ts'
+import { fill } from '../_shared/meta.ts'
+import { bookingSettings, dayBounds, humanTime, localDay } from '../_shared/slots.ts'
 import { dispatchEvent, integration } from '../_shared/integrations.ts'
 import { fetchSheet, normPhone } from '../_shared/sheets.ts'
 import { rollup, runCampaign } from '../campaign-run/handler.ts'
@@ -10,6 +13,18 @@ const DEFAULT_VARS: Record<string, Record<string, string>> = {
   follow_up: { '1': '{{first_name}}', '2': '{{order_total}}', '3': '{{order_number}}' },
   abandoned_cart: { '1': '{{first_name}}', '2': '{{cart_items}}' },
   order_update: { '1': '{{first_name}}', '2': '{{order_number}}', '3': '{{order_total}}' },
+  appointment_reminder: { '1': '{{first_name}}', '2': '{{appointment_date}}', '3': '{{appointment_time}}' },
+  appointment_update: { '1': '{{first_name}}', '2': '{{appointment_date}}', '3': '{{appointment_time}}' },
+}
+const STATUS_WORDS: Record<string, string> = { requested: 'requested', confirmed: 'confirmed', cancelled: 'cancelled', completed: 'completed', no_show: 'missed' }
+
+/** Has the contact written to us since this sequence started? */
+async function repliedSince(db: DB, contactId: string, since: string): Promise<boolean> {
+  const { data: convs } = await db.from('conversations').select('id').eq('contact_id', contactId)
+  const ids = (convs ?? []).map((c: Row) => c.id)
+  if (!ids.length) return false
+  const { count } = await db.from('messages').select('id', { count: 'exact', head: true }).in('conversation_id', ids).eq('direction', 'in').gt('created_at', since)
+  return (count ?? 0) > 0
 }
 
 export async function processJob(db: DB, job: Row): Promise<'done' | 'skipped'> {
@@ -17,6 +32,13 @@ export async function processJob(db: DB, job: Row): Promise<'done' | 'skipped'> 
   if (!a?.active) return 'skipped'
   const { data: contact } = await db.from('contacts').select('*').eq('id', job.contact_id).maybeSingle()
   if (!contact) return 'skipped'
+  const step = Number(job.payload.step ?? 1)
+  const steps: Row[] = Array.isArray(a.config.steps) ? a.config.steps : []
+  // Drip sequences: later steps come from config.steps; "stop when they reply" ends the sequence.
+  if (a.config.stop_on_reply && job.payload.enrolled_at && await repliedSince(db, contact.id, String(job.payload.enrolled_at))) return 'skipped'
+  const content: Row | undefined = step > 1 && steps.length ? steps[step - 2] : a.config
+  if (!content) return 'skipped'
+
   const ctx: Row = { ...contactVars(contact), ...(job.payload.row ?? {}) }
   if (job.payload.order_id) {
     const { data: o } = await db.from('orders').select('*').eq('id', job.payload.order_id).maybeSingle()
@@ -25,22 +47,108 @@ export async function processJob(db: DB, job: Row): Promise<'done' | 'skipped'> 
     Object.assign(ctx, { order_number: o.external_id ?? '#' + String(o.id).slice(0, 8).toUpperCase(), order_total: Number(o.total).toLocaleString('en-IN'), payment_link: o.payment_link ?? '', order_status: o.status, url: o.payment_link ?? '' })
   }
   if (job.payload.cart_items) Object.assign(ctx, { cart_items: job.payload.cart_items, cart_url: job.payload.cart_url ?? '', url: job.payload.cart_url ?? '' })
+  if (job.payload.appointment_id) {
+    const { data: ap } = await db.from('appointments').select('*').eq('id', job.payload.appointment_id).maybeSingle()
+    if (!ap) return 'skipped'
+    if (a.kind === 'appointment_reminder' && ap.status !== 'confirmed') return 'skipped'
+    const { data: org } = await db.from('organizations').select('settings, business_hours').eq('id', job.org_id).single()
+    const tz = bookingSettings(org?.settings?.booking).timezone || org?.business_hours?.timezone || 'Asia/Kolkata'
+    const when = humanTime(tz, ap.starts_at)
+    Object.assign(ctx, { appointment_date: when.date, appointment_time: when.time, service: ap.service || 'your appointment', appointment_status: STATUS_WORDS[ap.status] ?? ap.status })
+  }
 
-  if (a.config.template) {
-    const vars = templateVars(a.config.variables ?? DEFAULT_VARS[a.kind], ctx)
+  if (content.template) {
+    const vars = templateVars(content.variables ?? a.config.variables ?? DEFAULT_VARS[a.kind], ctx)
     if (ctx.url) vars.url = String(ctx.url)
-    await sendToContact(db, job.org_id, contact.id, { kind: 'template', templateName: String(a.config.template), vars }, { author: `Automation: ${a.name}` })
-  } else if (a.config.message) {
-    const { fill } = await import('../_shared/meta.ts')
-    await sendToContact(db, job.org_id, contact.id, { kind: 'text', text: fill(String(a.config.message), ctx) }, { author: `Automation: ${a.name}` })
+    await sendToContact(db, job.org_id, contact.id, { kind: 'template', templateName: String(content.template), vars }, { author: `Automation: ${a.name}${step > 1 ? ` (step ${step})` : ''}` })
+  } else if (content.message) {
+    await sendToContact(db, job.org_id, contact.id, { kind: 'text', text: fill(String(content.message), ctx) }, { author: `Automation: ${a.name}${step > 1 ? ` (step ${step})` : ''}` })
   } else return 'skipped'
 
   await db.rpc('bump_counter', { p_table: 'automations', p_id: a.id, p_column: 'runs' })
-  const step = Number(job.payload.step ?? 1)
-  if (a.kind === 'follow_up' && step < Number(a.config.repeat ?? 1)) {
+  const next = steps[step - 1]
+  if (next) {
+    await db.from('automation_jobs').insert({ org_id: job.org_id, automation_id: a.id, contact_id: contact.id, run_at: new Date(Date.now() + Number(next.delay_hours ?? 24) * 3600e3).toISOString(), payload: { ...job.payload, step: step + 1 } })
+  } else if (a.kind === 'follow_up' && !steps.length && step < Number(a.config.repeat ?? 1)) {
     await db.from('automation_jobs').insert({ org_id: job.org_id, automation_id: a.id, contact_id: contact.id, run_at: new Date(Date.now() + Number(a.config.repeat_hours ?? 24) * 3600e3).toISOString(), payload: { ...job.payload, step: step + 1 } })
   }
   return 'done'
+}
+
+/** Follow-up tasks from the AI agent or the team. Sent when WhatsApp allows it, otherwise handed to the team. */
+async function runFollowups(db: DB, deadline: number) {
+  const { data: due } = await db.from('followups').select('*').eq('status', 'pending').lte('due_at', new Date().toISOString()).order('due_at').limit(100)
+  let n = 0
+  for (const f of due ?? []) {
+    if (Date.now() > deadline) break
+    const { data: claimed } = await db.from('followups').update({ status: 'due' }).eq('id', f.id).eq('status', 'pending').select('id')
+    if (!claimed?.length) continue
+    n++
+    try {
+      const { data: contact } = await db.from('contacts').select('*').eq('id', f.contact_id).single()
+      let convo: Row | null = f.conversation_id ? (await db.from('conversations').select('*').eq('id', f.conversation_id).maybeSingle()).data : null
+      if (!convo || convo.status === 'resolved') convo = await openConversation(db, f.org_id, f.contact_id, String(contact.phone).startsWith('ig:') ? 'instagram' : 'whatsapp')
+      const open = !!convo.window_expires_at && new Date(convo.window_expires_at).getTime() > Date.now()
+      if (f.message && open && contact.opted_in !== false) {
+        await sendToContact(db, f.org_id, f.contact_id, { kind: 'text', text: fill(String(f.message), contactVars(contact)) }, { author: f.source === 'ai' ? 'AI agent (follow-up)' : `Follow-up: ${f.created_by || 'team'}`, conversation: convo })
+        await db.from('followups').update({ status: 'sent', sent_at: new Date().toISOString(), conversation_id: convo.id }).eq('id', f.id)
+      } else {
+        const why = !f.message ? 'This is a task for the team.' : contact.opted_in === false ? 'The customer opted out, so it was not sent.' : 'WhatsApp\'s 24-hour window has closed, so send an approved template instead.'
+        await db.from('followups').update({ last_error: why, conversation_id: convo.id }).eq('id', f.id)
+        await systemNote(db, f.org_id, convo.id, `Follow-up due: ${f.note || f.message}. ${why}`)
+        await db.from('conversations').update({ status: 'open', unread_count: (convo.unread_count ?? 0) + 1 }).eq('id', convo.id)
+      }
+    } catch (e) {
+      await db.from('followups').update({ status: 'failed', last_error: (e instanceof Error ? e.message : String(e)).slice(0, 300) }).eq('id', f.id)
+    }
+  }
+  return n
+}
+
+/** A morning summary for the owner: saved for the dashboard and sent on WhatsApp when a number is set. */
+export async function runDigests(db: DB, at = new Date()) {
+  const { data: orgs } = await db.from('organizations').select('id, name, settings, business_hours')
+  for (const org of orgs ?? []) {
+    const d = org.settings?.digest
+    if (!d?.enabled) continue
+    const tz = bookingSettings(org.settings?.booking).timezone || org.business_hours?.timezone || 'Asia/Kolkata'
+    const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', hour12: false }).format(at)) % 24
+    if (hour < Number(d.hour ?? 9)) continue
+    const day = localDay(tz, at)
+    const { count: exists } = await db.from('digests').select('id', { count: 'exact', head: true }).eq('org_id', org.id).eq('day', day)
+    if (exists) continue
+    const since = new Date(at.getTime() - 864e5).toISOString()
+    const { from, to } = dayBounds(tz, day)
+    const c = async (q: any) => (await q).count ?? 0
+    const head = { count: 'exact' as const, head: true }
+    const summary = {
+      new_contacts: await c(db.from('contacts').select('id', head).eq('org_id', org.id).gte('created_at', since)),
+      waiting_chats: await c(db.from('conversations').select('id', head).eq('org_id', org.id).eq('status', 'open').gt('unread_count', 0)),
+      bookings_today: await c(db.from('appointments').select('id', head).eq('org_id', org.id).in('status', ['requested', 'confirmed']).gte('starts_at', new Date(from).toISOString()).lt('starts_at', new Date(to).toISOString())),
+      bookings_to_confirm: await c(db.from('appointments').select('id', head).eq('org_id', org.id).eq('status', 'requested').gte('starts_at', at.toISOString())),
+      followups_need_you: await c(db.from('followups').select('id', head).eq('org_id', org.id).eq('status', 'due')),
+      failed_messages: await c(db.from('automation_jobs').select('id', head).eq('org_id', org.id).eq('status', 'failed').gte('created_at', since)),
+      paid_orders: 0, revenue: 0,
+    }
+    const { data: paid } = await db.from('orders').select('total').eq('org_id', org.id).in('status', ['paid', 'shipped', 'delivered']).gte('created_at', since)
+    summary.paid_orders = (paid ?? []).length
+    summary.revenue = (paid ?? []).reduce((t: number, o: Row) => t + Number(o.total), 0)
+    const text = [`Good morning! ${org.name} summary for ${humanTime(tz, at.toISOString()).date}:`,
+      `New contacts: ${summary.new_contacts}`, `Chats waiting for a reply: ${summary.waiting_chats}`,
+      `Bookings today: ${summary.bookings_today} (${summary.bookings_to_confirm} to confirm)`, `Follow-ups that need you: ${summary.followups_need_you}`,
+      `Paid orders: ${summary.paid_orders} (₹${summary.revenue.toLocaleString('en-IN')})`, ...(summary.failed_messages ? [`Messages that failed: ${summary.failed_messages}`] : [])].join('\n')
+    const { data: row, error } = await db.from('digests').insert({ org_id: org.id, day, summary, text }).select('id').single()
+    if (error || !row) continue // another run already made today's digest
+    const phone = normPhone(String(d.phone ?? ''))
+    if (!phone) continue
+    try {
+      const { contact } = await upsertContact(db, org.id, phone, { name: 'Owner', source: 'Daily digest', tags: ['Team'] })
+      await sendToContact(db, org.id, contact.id, { kind: 'text', text }, { author: 'Daily digest' })
+      await db.from('digests').update({ sent: true }).eq('id', row.id)
+    } catch (e) {
+      await db.from('digests').update({ error: (e instanceof Error ? e.message : String(e)).slice(0, 300) }).eq('id', row.id)
+    }
+  }
 }
 
 async function runJobs(db: DB, deadline: number) {
@@ -156,6 +264,8 @@ export async function tick(db: DB, budgetMs = 50_000) {
   out.jobs = await runJobs(db, deadline)
   out.events = await runOutbox(db, deadline)
   out.campaigns = await runCampaigns(db, deadline)
+  out.followups = await runFollowups(db, deadline)
+  await runDigests(db).catch((e) => console.error('digest', e))
   await pollIndiaMart(db).catch((e) => console.error('indiamart', e))
   await pollSheets(db).catch((e) => console.error('sheets', e))
   // chatbots waiting more than 24 hours give up and hand back to the team

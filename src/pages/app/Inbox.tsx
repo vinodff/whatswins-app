@@ -1,10 +1,11 @@
 import clsx from 'clsx'
-import { ArrowLeft, Bot, ClipboardList, FileIcon, Info, CheckCheck, Clock, FileText, Camera, Lock, MessageCircle, Paperclip, Search, Send, ShoppingBag, Sparkles, StickyNote, Tag, X } from 'lucide-react'
+import { AlarmClock, ArrowLeft, Bot, ClipboardList, FileIcon, Info, CheckCheck, Clock, FileText, Camera, Lock, MessageCircle, Paperclip, Search, Send, ShoppingBag, Sparkles, StickyNote, Tag, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { clock, fillVars, inr, timeAgo } from '../../lib/format'
 import { db, sendMessage, useTable } from '../../lib/store'
-import { aiRewrite, aiSuggestReply, createPaymentLink, mediaUrl, sendForm, sendMedia, type RewriteHow } from '../../lib/actions'
+import { aiRewrite, aiSuggestReply, createPaymentLink, mediaUrl, sendForm, sendImageLink, sendMedia, type RewriteHow } from '../../lib/actions'
+import { NewFollowup } from './Bookings'
 import type { Contact, Conversation, Message, Stage, Template } from '../../lib/types'
 import { Avatar, Badge, Button, Modal, Ticks, Toggle, useToast } from '../../components/ui'
 
@@ -117,6 +118,7 @@ function Thread({ convo, contact }: { convo: Conversation; contact?: Contact }) 
   const [tplOpen, setTplOpen] = useState(false)
   const [info, setInfo] = useState(false)
   const [formOpen, setFormOpen] = useState(false)
+  const [followOpen, setFollowOpen] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [productOpen, setProductOpen] = useState(false)
   const [aiOpen, setAiOpen] = useState(false)
@@ -152,7 +154,8 @@ function Thread({ convo, contact }: { convo: Conversation; contact?: Contact }) 
           <div className="truncate whitespace-nowrap text-[13px] text-ink-3">{contact?.phone}</div>
         </button>
         <button onClick={() => setInfo(true)} className="rounded-full p-2 text-ink-3 hover:bg-mist 2xl:hidden" aria-label="Contact details"><Info size={18} /></button>
-        <label className="flex items-center gap-2 text-sm text-ink-2"><Bot size={16} />Bot<Toggle label="Chatbot on for this chat" checked={convo.bot_active} onChange={(v) => db.update('conversations', convo.id, { bot_active: v })} /></label>
+        <button onClick={() => setFollowOpen(true)} className="rounded-full p-2 text-ink-3 hover:bg-mist" aria-label="Schedule a follow-up" title="Schedule a follow-up"><AlarmClock size={18} /></button>
+        <label className="flex items-center gap-2 text-sm text-ink-2" title="Let the chatbot and AI agent reply in this chat"><Bot size={16} />AI<Toggle label="Chatbot and AI agent on for this chat" checked={convo.bot_active} onChange={(v) => db.update('conversations', convo.id, { bot_active: v })} /></label>
         <select aria-label="Assign to" value={convo.assignee_id ?? ''} onChange={(e) => { db.update('conversations', convo.id, { assignee_id: e.target.value || null }); toast(e.target.value ? `Assigned to ${team.find((t) => t.id === e.target.value)?.name}` : 'Unassigned') }} className="field w-auto py-1.5 text-sm">
           <option value="">Unassigned</option>
           {team.filter((t) => t.status === 'active').map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
@@ -233,6 +236,7 @@ function Thread({ convo, contact }: { convo: Conversation; contact?: Contact }) 
       <TemplatePicker open={tplOpen} onClose={() => setTplOpen(false)} convo={convo} contact={contact} />
       <FormPicker open={formOpen} onClose={() => setFormOpen(false)} conversationId={convo.id} />
       <ProductPicker open={productOpen} onClose={() => setProductOpen(false)} convo={convo} />
+      {followOpen && <NewFollowup onClose={() => setFollowOpen(false)} contactId={convo.contact_id} conversationId={convo.id} />}
       {contact && <Modal open={info} onClose={() => setInfo(false)} title="Contact details"><div className="-mx-5 -my-4"><ContactPanel contact={contact} /></div></Modal>}
     </div>
   )
@@ -372,7 +376,8 @@ function ProductPicker({ open, onClose, convo }: { open: boolean; onClose: () =>
         if (r.warning) toast(r.warning, 'error'); else toast('Product and payment link sent')
       } else {
         const was = p.compare_at && p.compare_at > p.price ? ` (was ${inr(p.compare_at)})` : ''
-        await sendMessage(convo.id, `*${p.name}*\n${inr(p.price)}${was}${p.description ? `\n${p.description}` : ''}\n${p.stock > 0 ? 'In stock. Reply to order.' : 'Out of stock right now. Reply to be told when it is back.'}`)
+        const card = `*${p.name}*\n${inr(p.price)}${was}${p.description ? `\n${p.description}` : ''}\n${p.stock > 0 ? 'In stock. Reply to order.' : 'Out of stock right now. Reply to be told when it is back.'}`
+        if (p.image_url) await sendImageLink(convo.id, p.image_url, card); else await sendMessage(convo.id, card)
         toast('Product sent')
       }
       onClose()
@@ -385,7 +390,7 @@ function ProductPicker({ open, onClose, convo }: { open: boolean; onClose: () =>
       <ul className="divide-y divide-line">
         {list.map((p) => (
           <li key={p.id} className="flex flex-wrap items-center gap-3 py-3">
-            <span className="h-10 w-10 shrink-0 rounded-lg" style={{ background: p.color }} aria-hidden />
+            {p.image_url ? <img src={p.image_url} alt="" className="h-10 w-10 shrink-0 rounded-lg object-cover" /> : <span className="h-10 w-10 shrink-0 rounded-lg" style={{ background: p.color }} aria-hidden />}
             <div className="min-w-0 flex-1"><div className="truncate font-semibold">{p.name}</div><div className="text-sm text-ink-3">{inr(p.price)} · {p.stock > 0 ? `${p.stock} in stock` : 'Out of stock'}</div></div>
             <Button size="sm" variant="outline" disabled={!!busy} onClick={() => share(p, false)}>{busy === p.id ? 'Sending…' : 'Send details'}</Button>
             <Button size="sm" disabled={!!busy || p.stock <= 0} onClick={() => share(p, true)}>{busy === p.id + ':pay' ? 'Creating link…' : 'Send with payment link'}</Button>

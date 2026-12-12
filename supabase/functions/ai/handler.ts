@@ -1,12 +1,13 @@
 // AI tools for the dashboard (OpenAI by default, Gemini or Anthropic as alternatives). Actions, as the signed-in user:
 //   status                              which model is connected
-//   test_agent    { question }          what the AI agent would answer, from the knowledge base
+//   test_agent    { question }          what the AI agent would answer (actions run in test mode: nothing is saved or sent)
 //   suggest_reply { conversation_id }   a draft reply for the agent to edit and send
 //   rewrite       { text, how }         polish, shorten, make friendlier or formal, or translate a draft
 //   write_template { brief, category, language }   a template draft that follows Meta's rules
 // The scheduler secret may call { action: 'health' } to check that the key works.
 import { admin, asUser, callerOrg, cors, isSchedulerCall, json } from '../_shared/meta.ts'
-import { AI_LIMIT, aiAnswer, chatTurns, knowledgeText, takeAiQuota } from '../_shared/engine.ts'
+import { AI_LIMIT, chatTurns, knowledgeText, takeAiQuota } from '../_shared/engine.ts'
+import { agentReply } from '../_shared/agent.ts'
 import { AiError, aiProvider, cleanTurns, llm, parseJson } from '../_shared/ai.ts'
 
 const LANGS: Record<string, string> = { en: 'English', hi: 'Hindi', te: 'Telugu', ta: 'Tamil', kn: 'Kannada', mr: 'Marathi', bn: 'Bengali', ml: 'Malayalam', gu: 'Gujarati' }
@@ -43,7 +44,7 @@ export default async function handler(req: Request): Promise<Response> {
     if (body.action === 'test_agent') {
       const question = String(body.question ?? '').trim().slice(0, 1000)
       if (!question) return json({ error: 'Type a question first' }, 400)
-      const ans = await aiAnswer(db, org, null, question)
+      const ans = await agentReply(db, org, null, question)
       return json({ ...ans, provider, model })
     }
 

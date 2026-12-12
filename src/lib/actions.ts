@@ -193,3 +193,10 @@ export async function planUsage(): Promise<PlanUsage> {
 }
 /** Readable message from a Supabase or JS error. */
 export const errorText = (e: unknown, fallback = 'Something went wrong') => (e && typeof e === 'object' && 'message' in e ? String((e as { message: unknown }).message) : fallback)
+
+// ---------------------------------------------------------------- product photos by link
+export async function sendImageLink(conversationId: string, link: string, caption?: string) {
+  if (!/^https:\/\//.test(link)) throw new Error('The photo link must start with https://')
+  if (supabase) return invoke('wa-send', { conversation_id: conversationId, type: 'image_link', link, body: caption })
+  await db.insert('messages', { conversation_id: conversationId, direction: 'out', type: 'image', body: caption || '[Image]', status: 'sent', author: 'You', meta: { image_url: link } })
+}

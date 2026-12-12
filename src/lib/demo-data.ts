@@ -1,6 +1,6 @@
 import type {
   Automation, Campaign, Contact, Conversation, Flow, Integration, Message, Order, Organization, Product,
-  QuickReply, TableMap, TeamMember, Template, WaAccount, WaForm, ApiKey, WebhookEndpoint, FormResponse,
+  QuickReply, TableMap, TeamMember, Template, WaAccount, WaForm, ApiKey, WebhookEndpoint, FormResponse, Appointment, Followup, Digest,
 } from './types'
 
 // Sample workspace used when Supabase is not configured. Every name and number here is invented.
@@ -296,7 +296,24 @@ export const demoKnowledge = [
   { id: 'k2', title: 'Returns', body: 'Unused sarees can be returned within 7 days of delivery. We arrange the pickup.', created_at: ago(9999) },
 ]
 
+const dayAt = (days: number, hh: number) => { const d = new Date(); d.setDate(d.getDate() + days); d.setHours(hh, 0, 0, 0); return d.toISOString() }
+export const demoAppointments: Appointment[] = [
+  { id: 'ap1', contact_id: 'c3', conversation_id: 'v3', service: 'Bridal saree trial', starts_at: dayAt(0, 16), ends_at: dayAt(0, 17), status: 'confirmed', notes: 'Wants 6 Kanchipuram sarees', source: 'ai', created_at: ago(26 * 60) },
+  { id: 'ap2', contact_id: 'c5', conversation_id: 'v5', service: 'Store visit', starts_at: dayAt(1, 11), ends_at: dayAt(1, 12), status: 'requested', notes: 'Booked by the AI agent on WhatsApp', source: 'ai', created_at: ago(40) },
+  { id: 'ap3', contact_id: 'c7', conversation_id: null, service: 'Video call', starts_at: dayAt(2, 15), ends_at: dayAt(2, 16), status: 'requested', notes: '', source: 'team', created_at: ago(120) },
+]
+export const demoFollowups: Followup[] = [
+  { id: 'f1', contact_id: 'c2', conversation_id: 'v2', due_at: dayAt(1, 10), message: 'Hi {{first_name}}, the new Mysore silk stock is in. Shall I send photos?', note: 'Asked to be told when new stock arrives', status: 'pending', source: 'ai', created_by: 'AI agent', created_at: ago(90) },
+  { id: 'f2', contact_id: 'c4', conversation_id: 'v4', due_at: ago(60), message: 'Checking in on your order', note: 'Call about the delivery address', status: 'due', source: 'team', created_by: 'Anil', last_error: "WhatsApp's 24-hour window has closed, so send an approved template instead.", created_at: ago(26 * 60) },
+]
+export const demoDigests: Digest[] = [
+  { id: 'd1', day: new Date().toISOString().slice(0, 10), summary: { new_contacts: 14, waiting_chats: 5, bookings_today: 1, bookings_to_confirm: 2, followups_need_you: 1, paid_orders: 9, revenue: 38450, failed_messages: 0 }, text: '', sent: true, created_at: ago(180) },
+]
+
 export const demoSeed: { [K in keyof TableMap]: TableMap[K][] } = {
+  appointments: demoAppointments,
+  followups: demoFollowups,
+  digests: demoDigests,
   contacts: demoContacts,
   conversations: demoConversations,
   messages: demoMessages,

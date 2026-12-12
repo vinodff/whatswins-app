@@ -1,0 +1,39 @@
+# Deploys the WhatsWins server (Supabase Edge Function "whatswins") on every push to main that changes it.
+# One-time setup: add a repository secret SUPABASE_ACCESS_TOKEN (Supabase dashboard > Account > Access tokens).
+# Optional: a repository variable SUPABASE_PROJECT_REF to deploy to another project.
+name: Deploy Supabase function
+
+on:
+  push:
+    branches: [main]
+    paths: ['supabase/functions/**', '.github/workflows/deploy-supabase.yml']
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-supabase
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF || 'eegygcoubzddcovbwgbz' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check the server code
+        run: deno check --no-lock supabase/functions/whatswins/index.ts
+      - name: Check the access token is set
+        run: |
+          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
+            echo "::error::Add the SUPABASE_ACCESS_TOKEN secret in Settings > Secrets and variables > Actions, then re-run this workflow."
+            exit 1
+          fi
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - name: Deploy
+        run: supabase functions deploy whatswins --project-ref "$PROJECT_REF" --no-verify-jwt --use-api

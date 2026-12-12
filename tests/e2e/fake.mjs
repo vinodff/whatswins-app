@@ -15,6 +15,55 @@ const claimsOf = (req) => {
   const t = (req.headers.authorization || '').replace(/^Bearer\s+/i, '') || req.headers.apikey || ''
   try { return JSON.parse(b64url(t.split('.')[1])) } catch { return { role: 'anon' } }
 }
+// A scripted stand-in for an OpenAI agent: picks tools from keywords in the customer's latest message.
+let callN = 0
+function agentStep(msgs, tools) {
+  const names = tools.map((t) => t.function.name)
+  const lastUserIdx = msgs.map((m) => m.role).lastIndexOf('user')
+  const lastUser = String(msgs[lastUserIdx]?.content ?? '')
+  const low = lastUser.toLowerCase()
+  const results = {}
+  for (const m of msgs.slice(lastUserIdx + 1)) {
+    if (m.role === 'assistant') for (const c of m.tool_calls ?? []) results[c.id] = { name: c.function.name }
+    if (m.role === 'tool') results[m.tool_call_id].result = JSON.parse(m.content)
+  }
+  const done = Object.values(results)
+  const got = (n) => done.find((r) => r.name === n)?.result
+  const call = (...list) => ({ id: 'chatcmpl-agent', choices: [{ index: 0, message: { role: 'assistant', content: null, tool_calls: list.map(([name, args]) => ({ id: 'call_' + (++callN), type: 'function', function: { name, arguments: JSON.stringify(args) } })) }, finish_reason: 'tool_calls' }] })
+  const say = (text) => ({ id: 'chatcmpl-agent', choices: [{ index: 0, message: { role: 'assistant', content: text }, finish_reason: 'stop' }] })
+  if (low.includes('cod')) return say('Yes, cash on delivery is available across Andhra Pradesh for orders up to Rs 10,000.')
+  if (low.includes('kurta') && names.includes('search_catalog')) {
+    const found = got('search_catalog')
+    if (!found) return call(['search_catalog', { query: 'blue kurta', max_price: 0 }])
+    if (!found.results.length) return say('Sorry, I could not find that. A team member can help.')
+    if (!got('send_product')) return call(['send_product', { product_id: found.results[0].id, with_payment_link: low.includes('buy'), quantity: 1 }])
+    return say(`Here is the ${found.results[0].name}. Anything else?`)
+  }
+  if (low.includes('book') && names.includes('get_slots')) {
+    const date = (lastUser.match(/\d{4}-\d{2}-\d{2}/) ?? [''])[0]
+    const slots = got('get_slots')
+    if (!slots) return call(['get_slots', { date }])
+    if (!slots.slots.length) return say('No free times that day. Another day?')
+    const booked = got('book_appointment')
+    if (!booked) return call(['book_appointment', { starts_at: slots.slots[0].starts_at, service: 'Consultation', notes: 'Booked on WhatsApp' }])
+    return say(booked.ok ? `Your appointment is requested for ${booked.when}.` : `That did not work: ${booked.error}`)
+  }
+  if (low.includes('remind me')) {
+    const f = got('create_followup')
+    if (!f) return call(['create_followup', { in_hours: 0.25, message: 'Hi {{first_name}}, following up as promised.', note: 'Asked to be reminded' }])
+    return say(f.ok ? 'Sure, I will message you later.' : 'Sorry, I could not set that reminder.')
+  }
+  if (low.includes('my name is')) {
+    if (!got('update_contact')) return call(['update_contact', { name: lastUser.split(/my name is/i)[1].trim().split(/[ ,.]/)[0], email: 'ravi@example.com', stage: 'qualified', add_tags: ['Lead: AI'], details: { City: 'Vijayawada', Budget: 'under 2000' } }])
+    return say('Thanks! Noted.')
+  }
+  if (low.includes('manager')) {
+    if (!got('handoff_to_human')) return call(['note_for_team', { note: 'Wants to talk about a bulk discount' }], ['handoff_to_human', { reason: 'Customer asked for the manager' }])
+    return say('A team member will reply shortly.')
+  }
+  return say('HANDOFF')
+}
+
 const send = (res, status, body, headers = {}) => {
   res.writeHead(status, { 'content-type': 'application/json', ...headers })
   res.end(body === undefined ? '' : typeof body === 'string' ? body : JSON.stringify(body))
@@ -235,6 +284,11 @@ function fakeOther(req, res, url, body, svc) {
     const msgs = parsed?.messages ?? []
     const system = String(msgs[0]?.content ?? '')
     const last = String(msgs.at(-1)?.content ?? '')
+    const lastUserText = String(msgs.filter((m) => m.role === 'user').at(-1)?.content ?? '')
+    if (parsed?.tools?.length && !/RATE_LIMIT|NO_CREDIT/.test(lastUserText)) {
+      if (!['user', 'tool'].includes(msgs.at(-1)?.role)) return send(res, 400, { error: { message: 'Last message must be from the user or a tool' } })
+      return send(res, 200, agentStep(msgs, parsed.tools))
+    }
     if (msgs.at(-1)?.role !== 'user') return send(res, 400, { error: { message: 'Last message must be from the user' } })
     if (last.includes('RATE_LIMIT')) return send(res, 429, { error: { message: 'Rate limit reached for requests', code: 'rate_limit_exceeded' } })
     if (last.includes('NO_CREDIT')) return send(res, 429, { error: { message: 'You exceeded your current quota, please check your plan and billing details.', code: 'insufficient_quota' } })

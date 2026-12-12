@@ -159,3 +159,37 @@ export function parseJson<T>(text: string): T {
   if (start < 0 || end <= start) throw new AiError('The AI reply was not in the expected format. Try again.')
   try { return JSON.parse(s.slice(start, end + 1)) as T } catch { throw new AiError('The AI reply was not in the expected format. Try again.') }
 }
+
+// ---------------------------------------------------------------- tool calling (OpenAI)
+export interface ToolDef { name: string; description: string; parameters: Record<string, unknown> }
+export interface ToolCall { id: string; name: string; args: Record<string, unknown> }
+export type ChatMessage = Record<string, unknown>
+
+/** One OpenAI chat step that may ask for tools. Returns the text and any tool calls, plus the raw message to append. */
+export async function openaiStep(messages: ChatMessage[], tools: ToolDef[], opts: LlmOptions = {}): Promise<{ text: string; calls: ToolCall[]; message: ChatMessage }> {
+  const url = `${Deno.env.get('OPENAI_API_URL') || 'https://api.openai.com'}/v1/chat/completions`
+  const body: Record<string, unknown> = {
+    model: openaiModel(),
+    messages,
+    max_completion_tokens: opts.maxTokens ?? 1500,
+    reasoning_effort: Deno.env.get('OPENAI_REASONING_EFFORT') || 'low',
+  }
+  if (tools.length) { body.tools = tools.map((t) => ({ type: 'function', function: t })); body.tool_choice = 'auto' }
+  let res: Response
+  try {
+    res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${openaiKey()}` }, body: JSON.stringify(body), signal: AbortSignal.timeout(45_000) })
+  } catch (e) {
+    throw new AiError(`Could not reach OpenAI: ${e instanceof Error ? e.message : e}`)
+  }
+  const out = await res.json().catch(() => ({})) as Record<string, any>
+  if (!res.ok) throw new AiError(openaiError(res.status, String(out?.error?.message ?? ''), String(out?.error?.code ?? '')))
+  const msg = out?.choices?.[0]?.message ?? {}
+  const calls: ToolCall[] = (msg.tool_calls ?? []).filter((c: Record<string, any>) => c?.type === 'function' || c?.function).map((c: Record<string, any>) => {
+    let args: Record<string, unknown> = {}
+    try { args = JSON.parse(c.function?.arguments || '{}') } catch { args = {} }
+    return { id: String(c.id), name: String(c.function?.name ?? ''), args }
+  })
+  const message: ChatMessage = { role: 'assistant', content: msg.content ?? null }
+  if (msg.tool_calls?.length) message.tool_calls = msg.tool_calls
+  return { text: String(msg.content ?? '').trim(), calls, message }
+}
