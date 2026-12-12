@@ -130,7 +130,7 @@ export function Developers() {
         <section>
           <h2 className="text-2xl font-extrabold">Authentication</h2>
           <p className="mt-2 text-ink-2">Create a key in Settings, then Developers. Send it as a bearer token. Keys are scoped and can be revoked any time. The limit is 600 requests a minute per key.</p>
-          <pre className="mt-4 overflow-x-auto rounded-2xl bg-ink p-4 text-[13.5px] text-white/90"><code>Authorization: Bearer ww_live_8f2c...</code></pre>
+          <pre tabIndex={0} className="mt-4 overflow-x-auto rounded-2xl bg-ink p-4 text-[13.5px] text-white/90"><code>Authorization: Bearer ww_live_8f2c...</code></pre>
           <h2 className="mt-10 text-2xl font-extrabold">Endpoints</h2>
           <table className="mt-4 w-full text-left text-[15px]">
             <tbody>
@@ -146,7 +146,7 @@ export function Developers() {
         </section>
         <section>
           <h2 className="text-2xl font-extrabold">Send a template</h2>
-          <pre className="mt-4 overflow-x-auto rounded-2xl bg-ink p-4 text-[13.5px] leading-relaxed text-white/90"><code>{`const res = await fetch('https://api.whatswins.in/v1/messages', {
+          <pre tabIndex={0} className="mt-4 overflow-x-auto rounded-2xl bg-ink p-4 text-[13.5px] leading-relaxed text-white/90"><code>{`const res = await fetch('https://api.whatswins.in/v1/messages', {
   method: 'POST',
   headers: {
     Authorization: 'Bearer ' + process.env.WHATSWINS_KEY,

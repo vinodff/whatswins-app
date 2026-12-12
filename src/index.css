@@ -12,19 +12,19 @@
   --color-forest: #0f3d2e;
   --color-forest-2: #164c3a;
   --color-forest-3: #1f5e48;
-  --color-leaf: #1a8f57;
-  --color-leaf-2: #157a4a;
+  --color-leaf: #157a4a; /* 5.4:1 with white text */
+  --color-leaf-2: #10633c;
   --color-bubble: #d9fdd3;
-  --color-tick: #2e86e8;
+  --color-tick: #1f6fcf; /* 5:1 with white */
   --color-tick-soft: #e3f0fd;
   --color-ink: #0e1a15;
   --color-ink-2: #3d4a44;
-  --color-ink-3: #6b7772;
+  --color-ink-3: #5d6964; /* readable on white and mist */
   --color-line: #e2e8e4;
   --color-mist: #f3f6f4;
   --color-chat: #efeae2;
   --color-marigold: #f2b233;
-  --color-rose: #d94a4a;
+  --color-rose: #c63b3b;
   /* night: the premium ground of the home page, the forest after dark */
   --color-night: #062119;
   --color-night-2: #0c2f24;

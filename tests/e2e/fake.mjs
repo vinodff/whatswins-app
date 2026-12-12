@@ -245,7 +245,6 @@ async function rest(req, res, url, body) {
 
 // ---------------- fake third parties ----------------
 let wamid = 1000
-const graphState = { templates: new Map() }
 function fakeGraph(req, res, url, body) {
   const path = url.pathname.replace(/^\/graph\/v[\d.]+/, '')
   const ctype = req.headers['content-type'] || ''

@@ -73,12 +73,12 @@ export function HeroDemo() {
             return (
               <li key={nd.title} className={clsx('relative flex items-center gap-3 rounded-2xl px-2 py-2 transition-colors duration-500', active && !won && 'bg-white/10')}>
                 <span className={clsx('relative z-10 grid h-[38px] w-[38px] shrink-0 place-items-center rounded-full transition-colors duration-500',
-                  done ? 'bg-bubble text-forest' : active ? 'bg-tick text-white anim-pulse' : 'bg-forest-3 text-white/60')}>
+                  done ? 'bg-bubble text-forest' : active ? 'bg-tick text-white anim-pulse' : 'bg-forest-3 text-white/75')}>
                   <Icon size={18} />
                 </span>
                 <span className="leading-tight">
-                  <span className={clsx('block font-semibold', !(done || active) && 'text-white/60')}>{nd.title}</span>
-                  <span className="block text-[13px] text-white/60">{nd.sub}</span>
+                  <span className={clsx('block font-semibold', !(done || active) && 'text-white/75')}>{nd.title}</span>
+                  <span className="block text-[13px] text-white/75">{nd.sub}</span>
                 </span>
               </li>
             )

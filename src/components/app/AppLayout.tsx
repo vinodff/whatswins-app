@@ -69,7 +69,7 @@ export default function AppLayout() {
       <nav className="flex-1 overflow-y-auto px-3 pb-4" aria-label="App">
         {groups.map((g) => (
           <div key={g.label} className="mt-3">
-            <div className="px-3 pb-1 text-[13px] text-white/50">{g.label}</div>
+            <div className="px-3 pb-1 text-[13px] text-white/70">{g.label}</div>
             {g.items.map((it) => (
               <NavLink key={it.to} to={it.to} end={it.end}
                 className={({ isActive }) => clsx('flex items-center gap-3 rounded-xl px-3 py-2 text-[15px] font-medium transition-colors', isActive ? 'bg-bubble text-forest' : 'text-white/80 hover:bg-white/10 hover:text-white')}>
@@ -86,7 +86,7 @@ export default function AppLayout() {
           <Avatar name={user?.name ?? 'You'} size={32} />
           <div className="min-w-0 flex-1 leading-tight">
             <div className="truncate text-[15px] font-semibold">{user?.name}</div>
-            <div className="truncate text-[13px] text-white/60">{user?.email}</div>
+            <div className="truncate text-[13px] text-white/75">{user?.email}</div>
           </div>
           <button onClick={async () => { await signOut(); nav('/login') }} className="rounded-full p-2 text-white/70 hover:bg-white/10 hover:text-white" aria-label="Log out"><LogOut size={18} /></button>
         </div>

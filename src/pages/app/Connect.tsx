@@ -26,7 +26,7 @@ const SETUP: Record<string, { fields: Field[]; steps: ReactNode }> = {
   google_sheets: {
     fields: [{ name: 'script_url', label: 'Apps Script web app URL', placeholder: 'https://script.google.com/macros/s/…/exec' }, { name: 'shared_secret', label: 'Shared secret (optional)', secret: true, optional: true }],
     steps: <>Open your sheet, choose Extensions, Apps Script, paste the code below, then Deploy as a web app that anyone can access. New contacts and form answers are added as rows. To send messages from a sheet, use a broadcast or a Google Sheet automation instead; those only need the sheet’s share link.
-      <pre className="mt-2 overflow-x-auto rounded-lg bg-ink p-3 text-[12px] text-white/90"><code>{`function doPost(e) {
+      <pre tabIndex={0} className="mt-2 overflow-x-auto rounded-lg bg-ink p-3 text-[12px] text-white/90"><code>{`function doPost(e) {
   var d = JSON.parse(e.postData.contents);
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sh = ss.getSheetByName(d.row.sheet) || ss.insertSheet(d.row.sheet);
@@ -99,7 +99,7 @@ function CopyField({ label, value }: { label: string; value: string }) {
   return (
     <div>
       <div className="label">{label}</div>
-      <div className="flex gap-2"><input readOnly value={value} className="field font-mono text-sm" onFocus={(e) => e.currentTarget.select()} />
+      <div className="flex gap-2"><input readOnly aria-label="Value to copy" value={value} className="field font-mono text-sm" onFocus={(e) => e.currentTarget.select()} />
         <Button type="button" variant="outline" onClick={() => navigator.clipboard?.writeText(value).then(() => toast('Copied'), () => toast('Select the text and copy it', 'error'))}><Copy size={16} />Copy</Button></div>
     </div>
   )
@@ -187,7 +187,7 @@ export function DevelopersSettings() {
           ))}
         </ul>
         <form onSubmit={createKey} className="mt-3 flex flex-wrap gap-2"><input name="name" required placeholder="Key name, for example Website backend" className="field max-w-sm flex-1" /><Button><Plus size={16} />Create key</Button></form>
-        <pre className="mt-4 overflow-x-auto rounded-xl bg-ink p-4 text-[13px] text-white/90"><code>{`curl -X POST ${base}/messages \\
+        <pre tabIndex={0} className="mt-4 overflow-x-auto rounded-xl bg-ink p-4 text-[13px] text-white/90"><code>{`curl -X POST ${base}/messages \\
   -H "Authorization: Bearer ww_live_..." -H "Content-Type: application/json" \\
   -d '{"to":"+919000011203","template":"order_confirmation","variables":["Sowmya","#1046","7,899"]}'
 

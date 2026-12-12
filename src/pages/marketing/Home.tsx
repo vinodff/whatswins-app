@@ -52,10 +52,10 @@ function TickMark({ double, read }: { double?: boolean; read?: boolean }) {
 
 function Ladder() {
   const rows: [string, React.ReactNode][] = [
-    ['Sent.', <TickMark />],
-    ['Read.', <TickMark double read />],
-    ['Replied.', <svg viewBox="0 0 24 24" className="h-[.36em] w-[.36em]" aria-hidden="true"><path d="M4 5h16v10H9l-5 4z" fill="var(--color-bubble)" /></svg>],
-    ['Paid.', <span className="ladder-coin grid h-[.44em] w-[.44em] place-items-center rounded-full bg-marigold text-forest"><span className="text-[.3em] font-black leading-none">₹</span></span>],
+    ['Sent.', <TickMark key="sent" />],
+    ['Read.', <TickMark key="read" double read />],
+    ['Replied.', <svg key="replied" viewBox="0 0 24 24" className="h-[.36em] w-[.36em]" aria-hidden="true"><path d="M4 5h16v10H9l-5 4z" fill="var(--color-bubble)" /></svg>],
+    ['Paid.', <span key="paid" className="ladder-coin grid h-[.44em] w-[.44em] place-items-center rounded-full bg-marigold text-forest"><span className="text-[.3em] font-black leading-none">₹</span></span>],
   ]
   return (
     <h1 className="text-[clamp(56px,11.5vw,136px)] font-black leading-[.92] tracking-[-0.05em]">
@@ -81,7 +81,7 @@ function Outcome({ title, body, points, note, children }: { title: string; body:
       </div>
       <figure>
         {children}
-        <figcaption className="mt-3 text-sm text-white/45">{note}</figcaption>
+        <figcaption className="mt-3 text-sm text-white/65">{note}</figcaption>
       </figure>
     </div>
   )
@@ -114,7 +114,7 @@ export default function Home() {
             <div className="pointer-events-none absolute inset-x-[-10%] -top-32 h-[85%] bg-[radial-gradient(48%_48%_at_50%_52%,rgb(31_94_72/.7),transparent)]" aria-hidden="true" />
             <div className="relative"><HeroDemo /></div>
           </div>
-          <p className="mt-3 text-sm text-white/45">Sample conversation for a demo saree shop, played live.</p>
+          <p className="mt-3 text-sm text-white/65">Sample conversation for a demo saree shop, played live.</p>
         </div>
       </section>
 
@@ -152,9 +152,9 @@ export default function Home() {
             <h2 className="max-w-[20ch] text-[clamp(30px,3.8vw,48px)] font-extrabold leading-[1.02] tracking-[-0.035em]">Same Monday morning. Two very different phones.</h2>
             <div className="mt-10 grid gap-8 md:grid-cols-2 md:gap-10">
               <div>
-                <h3 className="mb-4 text-lg font-semibold text-white/60">Without WhatsWins</h3>
+                <h3 className="mb-4 text-lg font-semibold text-white/75">Without WhatsWins</h3>
                 <MondayBefore />
-                <p className="mt-4 text-white/60">Your first hour goes on scrolling, replying “yes, available” and wondering who you missed.</p>
+                <p className="mt-4 text-white/75">Your first hour goes on scrolling, replying “yes, available” and wondering who you missed.</p>
               </div>
               <div>
                 <h3 className="mb-4 text-lg font-semibold text-bubble">With WhatsWins</h3>
@@ -162,7 +162,7 @@ export default function Home() {
                 <p className="mt-4 text-white/80">Your first hour goes on packing orders.</p>
               </div>
             </div>
-            <p className="mt-8 text-sm text-white/45">An example morning for a shop that gets about 60 chats overnight.</p>
+            <p className="mt-8 text-sm text-white/65">An example morning for a shop that gets about 60 chats overnight.</p>
           </div>
         </div>
       </section>
@@ -261,7 +261,7 @@ export default function Home() {
             <p className="mt-3 text-lg text-white/75">Send messages from your app, sync contacts and get every delivery and reply as a webhook. One API key, clear errors, no Meta token juggling.</p>
             <Link to="/developers" className="mt-6 inline-block font-semibold text-bubble underline underline-offset-4">Read the API reference</Link>
           </div>
-          <pre className="overflow-x-auto rounded-2xl bg-white/5 p-5 text-[13.5px] leading-relaxed text-white/90"><code>{`curl https://api.whatswins.in/v1/messages \\
+          <pre tabIndex={0} className="overflow-x-auto rounded-2xl bg-white/5 p-5 text-[13.5px] leading-relaxed text-white/90"><code>{`curl https://api.whatswins.in/v1/messages \\
   -H "Authorization: Bearer ww_live_..." \\
   -H "Content-Type: application/json" \\
   -d '{

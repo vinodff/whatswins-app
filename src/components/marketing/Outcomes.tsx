@@ -65,7 +65,7 @@ export function CartBack() {
       </Chat>
       <div className="flex items-center gap-3 rounded-2xl bg-night-2 px-4 py-3 ring-1 ring-white/10">
         <span className="grid h-9 w-9 place-items-center rounded-full bg-bubble text-forest"><CheckCheck size={18} /></span>
-        <span className="flex-1 leading-tight"><b className="block">Order #1052 synced from Shopify</b><span className="text-sm text-white/60">Tagged “Recovered cart”</span></span>
+        <span className="flex-1 leading-tight"><b className="block">Order #1052 synced from Shopify</b><span className="text-sm text-white/75">Tagged “Recovered cart”</span></span>
         <span className="rounded-full bg-bubble px-2.5 py-0.5 text-[13px] font-semibold text-forest">Paid</span>
       </div>
     </div>
@@ -83,27 +83,27 @@ export function BroadcastFunnel() {
   return (
     <div className="rounded-[22px] bg-night-2 p-5 ring-1 ring-white/10 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="leading-tight"><b className="block text-lg">Diwali sale, 20% off</b><span className="text-sm text-white/60">To contacts tagged “Repeat buyer”</span></div>
+        <div className="leading-tight"><b className="block text-lg">Diwali sale, 20% off</b><span className="text-sm text-white/75">To contacts tagged “Repeat buyer”</span></div>
         <span className="rounded-full bg-bubble/15 px-2.5 py-0.5 text-[13px] font-semibold text-bubble">Completed</span>
       </div>
-      <dl className="mt-6 space-y-4">
+      <ul className="mt-6 space-y-4">
         {rows.map(([label, n, bar]) => (
-          <div key={label}>
-            <div className="flex justify-between gap-3 text-[15px]"><dt className="text-white/80">{label}</dt><dd className="font-semibold tabular-nums">{n.toLocaleString('en-IN')}<span className="ml-2 inline-block w-10 text-right font-normal text-white/50">{Math.round((n / 10000) * 100)}%</span></dd></div>
+          <li key={label}>
+            <div className="flex justify-between gap-3 text-[15px]"><span className="text-white/80">{label}</span><span className="font-semibold tabular-nums">{n.toLocaleString('en-IN')}<span className="ml-2 inline-block w-10 text-right font-normal text-white/70">{Math.round((n / 10000) * 100)}%</span></span></div>
             <div className="mt-1.5 h-2.5 rounded-full bg-white/8"><div className={clsx('h-full rounded-full', bar)} style={{ width: `${(n / 10000) * 100}%` }} /></div>
-          </div>
+          </li>
         ))}
-      </dl>
+      </ul>
     </div>
   )
 }
 
 export function TeamInbox() {
   const rows = [
-    { name: 'Meera Iyer', last: 'Can I exchange this for a size L?', who: 'PS', whoColor: '#1a8f57', status: 'Open', time: '2m', unread: 2 },
-    { name: '+91 98480 41207', last: 'Price for 50 pieces, wholesale?', who: 'AI', whoColor: '#2e86e8', status: 'AI replying', time: 'now', unread: 0 },
+    { name: 'Meera Iyer', last: 'Can I exchange this for a size L?', who: 'PS', whoColor: '#157a4a', status: 'Open', time: '2m', unread: 2 },
+    { name: '+91 98480 41207', last: 'Price for 50 pieces, wholesale?', who: 'AI', whoColor: '#1f6fcf', status: 'AI replying', time: 'now', unread: 0 },
     { name: 'Arjun Rao', last: 'Payment done, please check', who: 'KV', whoColor: '#a35a14', status: 'Open', time: '9m', unread: 1 },
-    { name: 'Fatima Shaikh', last: 'Got the parcel, thank you!', who: 'PS', whoColor: '#1a8f57', status: 'Resolved', time: '24m', unread: 0 },
+    { name: 'Fatima Shaikh', last: 'Got the parcel, thank you!', who: 'PS', whoColor: '#157a4a', status: 'Resolved', time: '24m', unread: 0 },
   ]
   return (
     <div className="overflow-hidden rounded-[22px] bg-white text-ink shadow-[0_40px_80px_-30px_rgb(0_0_0/.6)]">
@@ -165,12 +165,12 @@ export function MondayBefore() {
   ]
   return (
     <div className="rounded-[28px] bg-[#0a1a15] p-4 ring-1 ring-white/10 sm:p-5">
-      <div className="mb-4 text-center"><div className="text-[44px] font-extralight leading-none tracking-tight text-white/80 tabular-nums">9:00</div><div className="mt-1 text-sm text-white/50">Monday</div></div>
+      <div className="mb-4 text-center"><div className="text-[44px] font-extralight leading-none tracking-tight text-white/80 tabular-nums">9:00</div><div className="mt-1 text-sm text-white/70">Monday</div></div>
       <ul className="space-y-2">
         {rows.map(([Icon, app, text], i) => (
           <li key={i} className="flex items-start gap-3 rounded-2xl bg-white/[.06] px-3.5 py-3 text-white/70">
-            <Icon size={18} className="mt-0.5 shrink-0 text-white/45" />
-            <span className="leading-snug"><span className="block text-[12px] text-white/45">{app}</span>{text}</span>
+            <Icon size={18} className="mt-0.5 shrink-0 text-white/65" />
+            <span className="leading-snug"><span className="block text-[12px] text-white/65">{app}</span>{text}</span>
           </li>
         ))}
       </ul>

@@ -65,7 +65,7 @@ export function Ticks({ status, className }: { status: MsgStatus; className?: st
   )
 }
 
-const avatarColors = ['#1a8f57', '#2e86e8', '#b4572e', '#7a4cc2', '#c2185b', '#0f7c86', '#8a6a00']
+const avatarColors = ['#188450', '#2773c7', '#b4572e', '#7a4cc2', '#c2185b', '#0f7c86', '#8a6a00']
 export function Avatar({ name, size = 36 }: { name: string; size?: number }) {
   const c = avatarColors[[...name].reduce((a, ch) => a + ch.charCodeAt(0), 0) % avatarColors.length]
   return (

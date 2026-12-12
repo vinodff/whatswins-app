@@ -27,13 +27,12 @@ jobs:
       - name: Type-check the server code
         run: deno check --no-lock supabase/functions/whatswins/index.ts
       - name: Check the access token is set
-        run: |
-          if [ -z "$SUPABASE_ACCESS_TOKEN" ]; then
-            echo "::error::Add the SUPABASE_ACCESS_TOKEN secret in Settings > Secrets and variables > Actions, then re-run this workflow."
-            exit 1
-          fi
+        if: env.SUPABASE_ACCESS_TOKEN == ''
+        run: echo "::warning::Skipping the deploy. Add the SUPABASE_ACCESS_TOKEN secret in Settings > Secrets and variables > Actions to deploy automatically."
       - uses: supabase/setup-cli@v1
+        if: env.SUPABASE_ACCESS_TOKEN != ''
         with:
           version: latest
       - name: Deploy
+        if: env.SUPABASE_ACCESS_TOKEN != ''
         run: supabase functions deploy whatswins --project-ref "$PROJECT_REF" --no-verify-jwt --use-api

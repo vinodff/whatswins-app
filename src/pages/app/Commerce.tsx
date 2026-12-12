@@ -124,7 +124,7 @@ function PayLinkModal({ onClose }: { onClose: () => void }) {
       {made ? (
         <div className="space-y-3">
           <p>The order is marked paid automatically when Razorpay confirms the payment.</p>
-          <div className="flex gap-2"><input readOnly value={made} className="field" /><Button type="button" variant="outline" onClick={() => navigator.clipboard?.writeText(made).then(() => toast('Link copied'), () => toast('Copy not allowed here', 'error'))}><Copy size={16} />Copy</Button></div>
+          <div className="flex gap-2"><input readOnly aria-label="Payment link" value={made} className="field" /><Button type="button" variant="outline" onClick={() => navigator.clipboard?.writeText(made).then(() => toast('Link copied'), () => toast('Copy not allowed here', 'error'))}><Copy size={16} />Copy</Button></div>
         </div>
       ) : (
         <form onSubmit={create} className="space-y-4">

@@ -149,7 +149,7 @@ function Thread({ convo, contact }: { convo: Conversation; contact?: Contact }) 
       <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3">
         <Link to="/app/inbox" className="rounded-full p-1.5 lg:hidden" aria-label="Back to chats"><ArrowLeft size={20} /></Link>
         <Avatar name={contact?.name ?? '?'} size={38} />
-        <button onClick={() => setInfo(true)} className="min-w-0 flex-1 text-left leading-tight 2xl:pointer-events-none" aria-label="Contact details">
+        <button onClick={() => setInfo(true)} className="min-w-0 flex-1 text-left leading-tight 2xl:pointer-events-none" title="Contact details">
           <div className="truncate font-bold">{contact?.name}</div>
           <div className="truncate whitespace-nowrap text-[13px] text-ink-3">{contact?.phone}</div>
         </button>
