@@ -5,7 +5,7 @@ import { INDUSTRIES, INTEGRATIONS, MODULES } from '../../content'
 import { supabase } from '../../lib/supabase'
 import { ModulePreview } from '../../components/marketing/ModulePreview'
 import { Button } from '../../components/ui'
-import { FinalBand, PageHero, Reveal } from '../../components/marketing/kit'
+import { FinalBand, PageHero, Reveal, usePageTitle } from '../../components/marketing/kit'
 
 const Hero = ({ label, title, sub }: { label: string; title: string; sub: string }) => <PageHero label={label} title={title} sub={sub} />
 
@@ -14,6 +14,7 @@ const Tick = () => <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-cen
 const H2 = 'text-[clamp(40px,4.8vw,76px)] font-[820] uppercase leading-[.86] [font-stretch:62%]'
 
 export function Features() {
+  usePageTitle('Features')
   return (
     <>
       <Hero label="Product" title="Everything to sell on WhatsApp" sub="Eight modules that share one contact list, one inbox and one set of approved templates." />
@@ -36,6 +37,7 @@ export function Features() {
 }
 
 export function Solutions() {
+  usePageTitle('Solutions')
   return (
     <>
       <Hero label="Solutions" title="Playbooks for your business" sub="Start from flows and templates other businesses like yours already use, then make them your own." />
@@ -60,6 +62,7 @@ export function Solutions() {
 }
 
 export function Integrations() {
+  usePageTitle('Integrations')
   const [q, setQ] = useState('')
   const [cat, setCat] = useState('All')
   const cats = ['All', ...new Set(INTEGRATIONS.map((i) => i.category))]
@@ -119,6 +122,7 @@ const events: [string, string][] = [
 ]
 
 export function Developers() {
+  usePageTitle('API and webhooks')
   return (
     <>
       <Hero label="Developers" title="The ConvoWins API" sub="A REST API over the WhatsApp Cloud API with one key per workspace, signed webhooks and clear error codes." />
@@ -142,7 +146,7 @@ export function Developers() {
         </section>
         <section>
           <h2 className="text-[34px] font-[820] uppercase leading-none [font-stretch:66%]">Send a template</h2>
-          <pre tabIndex={0} className="mt-4 overflow-x-auto rounded-[22px] bg-black p-5 text-[13.5px] leading-relaxed text-white/90"><code>{`const res = await fetch('https://api.convowins.live/v1/messages', {
+          <pre tabIndex={0} className="mt-4 overflow-x-auto rounded-[22px] bg-black p-5 text-[13.5px] leading-relaxed text-white/90"><code>{`const res = await fetch(process.env.CONVOWINS_API_BASE_URL + '/messages', {
   method: 'POST',
   headers: {
     Authorization: 'Bearer ' + process.env.CONVOWINS_KEY,
@@ -169,6 +173,7 @@ const { id, status } = await res.json() // status: "queued"`}</code></pre>
 }
 
 export function BookDemo() {
+  usePageTitle('Book a demo')
   const [done, setDone] = useState(false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
@@ -223,28 +228,3 @@ export function BookDemo() {
     </section>
   )
 }
-
-export function Legal({ kind }: { kind: 'privacy' | 'terms' }) {
-  const privacy = [
-    ['What we collect', 'Account details you give us (name, email, phone, business name), the contacts and messages you store in ConvoWins, and basic usage data to keep the service running.'],
-    ['How we use it', 'Only to provide the service: sending and receiving WhatsApp messages through Meta’s Cloud API, running your automations, billing and support. We do not sell data or use your customers’ messages for advertising.'],
-    ['Where it is stored', 'In our database provider’s data centre with encryption at rest and in transit. Access tokens for your WhatsApp account are kept in an encrypted vault.'],
-    ['Your choices', 'You can export or delete your contacts and messages at any time from Settings. Deleting your workspace removes its data within 30 days.'],
-  ]
-  const terms = [
-    ['Using ConvoWins', 'You must follow WhatsApp’s Business and Commerce policies, message only people who have opted in, and honour opt-out requests.'],
-    ['Plans and billing', 'Plans are billed monthly or yearly in advance. Meta’s message fees are charged separately at cost. Prices exclude GST.'],
-    ['Cancellation', 'Monthly plans can be cancelled anytime. Yearly plans are refundable within 14 days of purchase.'],
-    ['Availability', 'We aim for high availability but depend on Meta’s Cloud API. Planned maintenance is announced in advance.'],
-  ]
-  return (
-    <div className="wrap max-w-3xl py-14">
-      <h1 className="mk-display text-[clamp(52px,7vw,104px)]">{kind === 'privacy' ? 'Privacy policy' : 'Terms of service'}</h1>
-      <p className="mt-3 rounded-xl bg-[#fdf1d6] px-4 py-3 text-[15px] text-[#8a5a00]">Draft for review by a lawyer before launch.</p>
-      {(kind === 'privacy' ? privacy : terms).map(([h, p]) => (
-        <section key={h} className="mt-10"><h2 className="text-[26px] font-[800] uppercase leading-none [font-stretch:70%]">{h}</h2><p className="mt-2 text-grey">{p}</p></section>
-      ))}
-    </div>
-  )
-}
-

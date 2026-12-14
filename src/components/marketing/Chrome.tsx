@@ -2,8 +2,9 @@ import clsx from 'clsx'
 import { ChevronDown, Menu, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
-import { MODULES, INDUSTRIES, TRIAL_DAYS } from '../../content'
-import { MkLogo } from './kit'
+import { MODULES, INDUSTRIES } from '../../content'
+import { CONTACT, PRELAUNCH } from '../../lib/launch'
+import { MkLogo, PRIMARY_CTA } from './kit'
 
 const navLink = ({ isActive }: { isActive: boolean }) =>
   clsx('rounded-full px-3.5 py-2 text-[15px] font-medium transition-colors', isActive ? 'bg-black text-white' : 'text-black/75 hover:text-black')
@@ -70,9 +71,15 @@ export function Header() {
           <NavLink to="/developers" className={navLink}>Developers</NavLink>
         </nav>
         <div className="hidden items-center gap-1 lg:flex">
-          <Link to="/demo" className="rounded-full px-3.5 py-2 text-[15px] font-medium text-black/75 hover:text-black">Book a demo</Link>
-          <Link to="/login" className="rounded-full px-3.5 py-2 text-[15px] font-medium text-black/75 hover:text-black">Log in</Link>
-          <Link to="/signup" className="mk-btn mk-btn-sm ml-1">Start free trial</Link>
+          {PRELAUNCH ? (
+            <Link to="/contact" className="rounded-full px-3.5 py-2 text-[15px] font-medium text-black/75 hover:text-black">Contact</Link>
+          ) : (
+            <>
+              <Link to="/demo" className="rounded-full px-3.5 py-2 text-[15px] font-medium text-black/75 hover:text-black">Book a demo</Link>
+              <Link to="/login" className="rounded-full px-3.5 py-2 text-[15px] font-medium text-black/75 hover:text-black">Log in</Link>
+            </>
+          )}
+          <Link to="/signup" className="mk-btn mk-btn-sm ml-1">{PRELAUNCH ? 'Explore demo' : 'Start free trial'}</Link>
         </div>
         <button className="grid h-11 w-11 place-items-center rounded-full bg-black text-white lg:hidden" onClick={() => setOpen((o) => !o)} aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open}>
           {open ? <X size={20} /> : <Menu size={20} />}
@@ -81,10 +88,10 @@ export function Header() {
       {open && (
         <div className="border-t border-black/10 bg-paper lg:hidden">
           <nav className="wrap flex flex-col py-4" aria-label="Mobile">
-            {[['/features', 'Product'], ['/solutions', 'Solutions'], ['/pricing', 'Pricing'], ['/integrations', 'Integrations'], ['/developers', 'Developers'], ['/demo', 'Book a demo'], ['/login', 'Log in']].map(([to, l], i) => (
+            {[['/features', 'Product'], ['/solutions', 'Solutions'], ['/pricing', 'Pricing'], ['/integrations', 'Integrations'], ['/developers', 'Developers'], ...(PRELAUNCH ? [['/contact', 'Contact']] : [['/demo', 'Book a demo'], ['/login', 'Log in']])].map(([to, l], i) => (
               <Link key={to} to={to} className="mk-load border-b border-black/10 py-3 text-[30px] font-[820] uppercase leading-none [font-stretch:66%]" style={{ animationDelay: `${i * 40}ms`, animationDuration: '.6s' }}>{l}</Link>
             ))}
-            <Link to="/signup" className="mk-btn mt-5">Start {TRIAL_DAYS}-day free trial</Link>
+            <Link to="/signup" className="mk-btn mt-5">{PRIMARY_CTA}</Link>
           </nav>
         </div>
       )}
@@ -96,7 +103,7 @@ const footerCols: [string, [string, string][]][] = [
   ['Product', [['Team inbox', '/features#inbox'], ['Broadcasts', '/features#broadcasts'], ['Chatbot builder', '/features#chatbots'], ['CRM', '/features#crm'], ['WhatsApp Forms', '/features#forms'], ['Catalog and payments', '/features#commerce'], ['Pricing', '/pricing']]],
   ['Solutions', INDUSTRIES.map((i) => [i.name, `/solutions#${i.key}`] as [string, string])],
   ['Developers', [['API reference', '/developers'], ['Webhooks', '/developers#webhooks'], ['Integrations', '/integrations']]],
-  ['Company', [['Book a demo', '/demo'], ['Contact', '/demo'], ['Privacy policy', '/privacy'], ['Terms of service', '/terms']]],
+  ['Company', [['About', '/about'], ['Contact us', '/contact'], ['Privacy policy', '/privacy'], ['Terms of service', '/terms'], ['Refunds and cancellation', '/refunds'], ['Digital delivery', '/delivery']]],
 ]
 
 export function Footer() {
@@ -106,6 +113,8 @@ export function Footer() {
         <div>
           <MkLogo light />
           <p className="mt-4 max-w-xs text-[15px] leading-relaxed">WhatsApp sales and support for Indian businesses, built on Meta’s official Cloud API.</p>
+          <p className="mt-4 max-w-xs text-[15px] leading-relaxed">ConvoWins is an independent software business based in India.</p>
+          <p className="mt-3 text-[15px]"><a href={`mailto:${CONTACT.email}`} className="text-white underline underline-offset-4 hover:text-lime">{CONTACT.email}</a></p>
         </div>
         {footerCols.map(([title, links]) => (
           <div key={title}>

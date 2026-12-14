@@ -204,6 +204,7 @@ export function TryIt() {
               <p className="mt-5 text-[16px] leading-relaxed text-white/75">{typing ? 'Reading the question and checking the shop’s catalog, hours and rules…' : 'Tap a question and watch each step the AI agent takes before it replies.'}</p>
             )}
             <p className="mt-6 border-t border-white/15 pt-4 text-[14px] leading-relaxed text-white/75">You choose what it can do: answer only, or also send payment links, book slots and hand chats to your team.</p>
+            <p className="mt-2 text-[14px] text-white/75">Sample shop and sample answers. Nothing you tap is sent anywhere.</p>
           </div>
         </div>
       </div>

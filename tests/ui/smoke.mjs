@@ -15,7 +15,7 @@ let pass = 0, fail = 0
 const failures = []
 const ok = (name, cond, extra = '') => { if (cond) { pass++; console.log('  ✓', name) } else { fail++; failures.push(`${name} ${extra}`); console.log('  ✗', name, extra) } }
 
-const marketing = ['/', '/pricing', '/features', '/solutions', '/integrations', '/developers', '/demo', '/privacy', '/terms', '/login', '/signup']
+const marketing = ['/', '/pricing', '/features', '/solutions', '/integrations', '/developers', '/demo', '/about', '/contact', '/privacy', '/terms', '/refunds', '/delivery', '/login', '/signup']
 const app = ['/app', '/app/inbox', '/app/inbox/v1', '/app/contacts', '/app/broadcasts', '/app/templates', '/app/chatbots', '/app/forms', '/app/commerce', '/app/automations', '/app/bookings', '/app/analytics', '/app/integrations', '/app/developers', '/app/settings']
 
 const browser = await chromium.launch()
@@ -45,9 +45,13 @@ async function check(page, path, { mobile }) {
 
 async function login(page) {
   await page.goto(BASE + '/login', { waitUntil: 'networkidle' })
-  await page.fill('input[type=email]', 'demo@shop.in')
-  await page.fill('input[type=password]', 'demo1234')
-  await page.getByRole('button', { name: 'Log in', exact: true }).click()
+  const sample = page.getByRole('button', { name: 'Open sample workspace' })
+  if (await sample.count()) await sample.click() // pre-launch site: no form, straight into the sample workspace
+  else {
+    await page.fill('input[type=email]', 'demo@shop.in')
+    await page.fill('input[type=password]', 'demo1234')
+    await page.getByRole('button', { name: 'Log in', exact: true }).click()
+  }
   await page.waitForURL(/\/app/)
 }
 

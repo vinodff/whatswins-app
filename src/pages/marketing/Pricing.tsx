@@ -4,7 +4,8 @@ import { Fragment, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { COMPARE_ROWS, FAQS, META_RATES, PLANS, TRIAL_DAYS, type Currency } from '../../content'
 import { Tabs } from '../../components/ui'
-import { Faq, FinalBand, PageHero, Reveal } from '../../components/marketing/kit'
+import { Faq, FinalBand, PageHero, Reveal, usePageTitle } from '../../components/marketing/kit'
+import { CHECKOUT_NOTE, PRELAUNCH } from '../../lib/launch'
 
 type Billing = 'monthly' | 'yearly'
 type CurOpt = Currency | 'AED' | 'GBP' | 'EUR'
@@ -16,11 +17,12 @@ export default function Pricing() {
   const [billing, setBilling] = useState<Billing>('yearly')
   const [curOpt, setCurOpt] = useState<CurOpt>('INR')
   const cur: Currency = curOpt === 'USD' ? 'USD' : 'INR'
+  usePageTitle('Pricing')
   const salesOnly = curOpt !== 'INR' && curOpt !== 'USD'
 
   return (
     <>
-      <PageHero label="Pricing" title="Simple plans. Meta fees at cost." sub={`Every plan includes the official Cloud API setup and a ${TRIAL_DAYS}-day free trial. Prices exclude 18% GST.`}>
+      <PageHero label="Pricing" title="Simple plans. Meta fees at cost." sub={PRELAUNCH ? `${CHECKOUT_NOTE} Prices exclude 18% GST.` : `Every plan includes the official Cloud API setup and a ${TRIAL_DAYS}-day free trial. Prices exclude 18% GST.`}>
         <div className="mt-9 flex flex-wrap items-center gap-3">
           <div className="rounded-full bg-black/[.06] p-1">
             {(['monthly', 'yearly'] as Billing[]).map((b) => (
@@ -37,7 +39,7 @@ export default function Pricing() {
             </select>
           </label>
         </div>
-        {salesOnly && <p className="mt-5 max-w-2xl rounded-2xl bg-white px-5 py-4 text-[15px]">Plans in {curOpt} are set up by our team. <Link to="/demo" className="font-semibold underline underline-offset-4">Talk to sales</Link> and we’ll send a quote within one working day. Prices below are in USD for reference.</p>}
+        {salesOnly && <p className="mt-5 max-w-2xl rounded-2xl bg-white px-5 py-4 text-[15px]">Plans in {curOpt} are set up by our team. <Link to={PRELAUNCH ? '/contact' : '/demo'} className="font-semibold underline underline-offset-4">{PRELAUNCH ? 'Contact us' : 'Talk to sales'}</Link> and we’ll send a quote within one working day. Prices below are in USD for reference.</p>}
       </PageHero>
 
       <section className="pb-20">
@@ -63,9 +65,9 @@ export default function Pricing() {
                   )}
                 </div>
                 <div className="mt-2 text-sm font-semibold">{p.seats}</div>
-                <Link to={p.id === 'enterprise' || salesOnly ? '/demo' : `/signup?plan=${p.id}&billing=${billing}`}
+                <Link to={PRELAUNCH ? '/signup' : p.id === 'enterprise' || salesOnly ? '/demo' : `/signup?plan=${p.id}&billing=${billing}`}
                   className={clsx('mk-btn mk-btn-sm mt-6 w-full', p.highlight ? 'mk-btn-dark' : 'mk-btn-line')}>
-                  {salesOnly && p.id !== 'enterprise' ? 'Talk to sales' : p.cta}
+                  {PRELAUNCH ? 'Explore demo' : salesOnly && p.id !== 'enterprise' ? 'Talk to sales' : p.cta}
                 </Link>
                 <ul className="mt-7 space-y-2.5 text-[15px]">
                   {p.includes.map((f) => <li key={f} className="flex gap-2"><Check size={18} strokeWidth={2.75} className="mt-0.5 shrink-0" />{f}</li>)}
@@ -114,11 +116,14 @@ export default function Pricing() {
       <section>
         <div className="wrap grid gap-10 py-20 lg:grid-cols-[.8fr_1.2fr]">
           <Reveal as="h2" className="mk-h2">Pricing questions</Reveal>
-          <Faq items={[FAQS[3], FAQS[5], FAQS[6], ['Is GST charged?', 'Yes. Plan prices and Meta fees shown here exclude 18% GST, which appears on your invoice with our GSTIN so you can claim input credit.'], ['What happens after the free trial?', 'Your workspace, contacts and flows stay as they are. Pick a plan to keep sending; nothing is deleted for 30 days if you decide to wait.']]} />
+          <Faq items={[FAQS[3], FAQS[5], FAQS[6], ['Is GST charged?', 'Yes. Plan prices and Meta fees shown here exclude 18% GST, which appears on your invoice with our GSTIN so you can claim input credit.'], PRELAUNCH
+            ? ['Can I buy a plan now?', 'Not yet. Paid plans will become available when checkout opens. Until then you can explore the whole product in the free sample workspace. Our refund and cancellation policy and digital delivery policy are linked below.']
+            : ['What happens after the free trial?', 'Your workspace, contacts and flows stay as they are. Pick a plan to keep sending; nothing is deleted for 30 days if you decide to wait.']]} />
+          <p className="mt-6 text-[15px] text-grey lg:col-start-2">See our <Link to="/refunds" className="font-semibold text-black underline underline-offset-4">refund and cancellation policy</Link> and <Link to="/delivery" className="font-semibold text-black underline underline-offset-4">digital delivery policy</Link>.</p>
         </div>
       </section>
 
-      <FinalBand title={`Try it free for ${TRIAL_DAYS} days.`} />
+      <FinalBand title={PRELAUNCH ? 'Explore the whole product, free.' : `Try it free for ${TRIAL_DAYS} days.`} />
     </>
   )
 }

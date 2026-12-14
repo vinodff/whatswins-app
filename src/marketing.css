@@ -78,6 +78,10 @@
 .mk-nudge { animation: mk-nudge 1.4s ease-in-out infinite; }
 @keyframes mk-nudge { 50% { transform: translateY(4px); } }
 
+/* pre-built page taken over by the app: no second intro */
+.no-intro .mk-load, .no-intro .mk-line { animation: none; }
+.no-intro .mk-disc { animation: mk-breathe 7s ease-in-out 1.6s infinite; }
+
 /* sticky horizontal feature rail (desktop) */
 .mk-rail { position: relative; }
 .mk-rail-stage { position: sticky; top: 64px; height: calc(100vh - 64px); overflow: hidden; display: flex; flex-direction: column; }

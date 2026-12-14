@@ -1,11 +1,13 @@
 import type { ReactNode } from 'react'
+import { PRELAUNCH } from './lib/launch'
+import { About, Contact, Delivery, Privacy, Refunds, Terms } from './pages/marketing/Policies'
 import { BrowserRouter, HashRouter, MemoryRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useAuth } from './lib/auth'
 import { ToastProvider } from './components/ui'
 import { MarketingLayout } from './components/marketing/Chrome'
 import Home from './pages/marketing/Home'
 import Pricing from './pages/marketing/Pricing'
-import { BookDemo, Developers, Features, Integrations, Legal, Solutions } from './pages/marketing/Pages'
+import { BookDemo, Developers, Features, Integrations, Solutions } from './pages/marketing/Pages'
 import { ForgotPassword, Login, Signup } from './pages/marketing/Auth'
 import AppLayout from './components/app/AppLayout'
 import Overview from './pages/app/Overview'
@@ -46,9 +48,13 @@ export default function App() {
               <Route path="solutions" element={<Solutions />} />
               <Route path="integrations" element={<Integrations />} />
               <Route path="developers" element={<Developers />} />
-              <Route path="demo" element={<BookDemo />} />
-              <Route path="privacy" element={<Legal kind="privacy" />} />
-              <Route path="terms" element={<Legal kind="terms" />} />
+              <Route path="demo" element={PRELAUNCH ? <Contact /> : <BookDemo />} />
+              <Route path="about" element={<About />} />
+              <Route path="contact" element={<Contact />} />
+              <Route path="privacy" element={<Privacy />} />
+              <Route path="terms" element={<Terms />} />
+              <Route path="refunds" element={<Refunds />} />
+              <Route path="delivery" element={<Delivery />} />
             </Route>
             <Route path="login" element={<Login />} />
             <Route path="signup" element={<Signup />} />

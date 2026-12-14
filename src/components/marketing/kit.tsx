@@ -1,9 +1,10 @@
 // Shared pieces for the marketing pages: logo, buttons, reveal-on-scroll, page heroes and the FAQ list.
 import clsx from 'clsx'
 import { Plus } from 'lucide-react'
-import { Fragment, useId, useState, type CSSProperties, type ElementType, type ReactNode } from 'react'
+import { Fragment, useEffect, useId, useState, type CSSProperties, type ElementType, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { FAQS, TRIAL_DAYS } from '../../content'
+import { PRELAUNCH } from '../../lib/launch'
 import { useVisible } from './motion'
 
 export function MkLogo({ light = false, className }: { light?: boolean; className?: string }) {
@@ -26,11 +27,19 @@ export function Reveal({ as: Tag = 'div', delay = 0, className, children, ...res
   return <Tag ref={ref} className={clsx('mk-reveal', shown && 'in', className)} style={{ '--d': `${delay}ms` } as CSSProperties} {...rest}>{children}</Tag>
 }
 
+/** Sets the tab title: "Pricing | ConvoWins". The home page is just "ConvoWins". */
+export function usePageTitle(title?: string) {
+  useEffect(() => { document.title = title ? `${title} | ConvoWins` : 'ConvoWins' }, [title])
+}
+
+/** The main call to action. Before launch it opens the sample workspace; after launch it starts a trial. */
+export const PRIMARY_CTA = PRELAUNCH ? 'Explore demo' : `Start ${TRIAL_DAYS}-day free trial`
+
 export function CtaButtons({ dark = false, className }: { dark?: boolean; className?: string }) {
   return (
     <div className={clsx('flex flex-wrap gap-3', className)}>
-      <Link to="/signup" className={clsx('mk-btn', dark && 'mk-btn-dark')}>Start {TRIAL_DAYS}-day free trial</Link>
-      <Link to="/demo" className="mk-btn mk-btn-line">Book a demo</Link>
+      <Link to="/signup" className={clsx('mk-btn', dark && 'mk-btn-dark')}>{PRIMARY_CTA}</Link>
+      {PRELAUNCH ? <Link to="/contact" className="mk-btn mk-btn-line">Contact us</Link> : <Link to="/demo" className="mk-btn mk-btn-line">Book a demo</Link>}
     </div>
   )
 }

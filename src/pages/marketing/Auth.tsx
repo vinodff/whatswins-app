@@ -4,7 +4,8 @@ import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { TRIAL_DAYS } from '../../content'
 import { useAuth } from '../../lib/auth'
 import { Button } from '../../components/ui'
-import { MkLogo } from '../../components/marketing/kit'
+import { MkLogo, usePageTitle } from '../../components/marketing/kit'
+import { PRELAUNCH, PRELAUNCH_NOTE } from '../../lib/launch'
 
 function Shell({ title, sub, children }: { title: string; sub: ReactNode; children: ReactNode }) {
   const { demo } = useAuth()
@@ -15,14 +16,16 @@ function Shell({ title, sub, children }: { title: string; sub: ReactNode; childr
         <div className="mx-auto my-auto w-full max-w-sm py-10">
           <h1 className="text-[56px] font-[820] uppercase leading-[.86] [font-stretch:62%]">{title}</h1>
           <p className="mt-3 text-grey">{sub}</p>
-          {demo && <p className="mt-4 rounded-xl bg-tick-soft px-3 py-2 text-sm text-[#1d5fae]">Demo mode: Supabase isn’t connected, so any email and password opens the sample workspace.</p>}
+          {demo && !PRELAUNCH && <p className="mt-4 rounded-xl bg-tick-soft px-3 py-2 text-sm text-[#1d5fae]">Demo mode: Supabase isn’t connected, so any email and password opens the sample workspace.</p>}
           <div className="mt-6">{children}</div>
         </div>
       </div>
       <div className="hidden bg-black p-14 text-white lg:flex lg:flex-col lg:justify-center">
-        <h2 className="max-w-[11ch] text-[clamp(56px,5.6vw,92px)] font-[820] uppercase leading-[.86] [font-stretch:62%]">Your {TRIAL_DAYS}-day trial includes all of Growth.</h2>
+        <h2 className="max-w-[11ch] text-[clamp(56px,5.6vw,92px)] font-[820] uppercase leading-[.86] [font-stretch:62%]">{PRELAUNCH ? 'The whole product, with sample data.' : `Your ${TRIAL_DAYS}-day trial includes all of Growth.`}</h2>
         <ul className="mt-10 space-y-4 text-lg">
-          {['Connect your WhatsApp number in minutes', 'Shared inbox for up to 10 teammates', 'Unlimited chatbot flows and broadcasts', 'Shopify, Sheets and Razorpay integrations', 'No card needed to start'].map((t) => (
+          {(PRELAUNCH
+            ? ['Team inbox, broadcasts and chatbots', 'AI agent, bookings and auto follow-ups', 'Contacts, catalog and analytics', 'A guide on every page', 'Changes stay in your browser']
+            : ['Connect your WhatsApp number in minutes', 'Shared inbox for up to 10 teammates', 'Unlimited chatbot flows and broadcasts', 'Shopify, Sheets and Razorpay integrations', 'No card needed to start']).map((t) => (
             <li key={t} className="flex gap-3"><span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-lime text-black"><Check size={16} strokeWidth={3} /></span>{t}</li>
           ))}
         </ul>
@@ -49,7 +52,26 @@ function GoogleButton() {
   )
 }
 
+/** Before launch, log in and sign up both open the sample workspace: no form, no account. */
+function ExploreDemo() {
+  const { signIn, user } = useAuth()
+  const nav = useNavigate()
+  usePageTitle('Explore the demo')
+  if (user) return <Navigate to="/app" replace />
+  return (
+    <Shell title="Explore the ConvoWins demo" sub={<>Open a sample workspace without signing up. {PRELAUNCH_NOTE}</>}>
+      <Button size="lg" variant="lime" className="w-full" onClick={async () => { await signIn('owner@chandnisarees.example', 'demo'); nav('/app') }}>Open sample workspace</Button>
+      <p className="mt-4 text-sm text-ink-3">The sample workspace uses a sample shop. Nothing you do there is sent to anyone.</p>
+    </Shell>
+  )
+}
+
 export function Login() {
+  if (PRELAUNCH) return <ExploreDemo />
+  return <LoginForm />
+}
+
+function LoginForm() {
   const { signIn, user } = useAuth()
   const nav = useNavigate()
   const [err, setErr] = useState('')
@@ -78,6 +100,11 @@ export function Login() {
 }
 
 export function Signup() {
+  if (PRELAUNCH) return <ExploreDemo />
+  return <SignupForm />
+}
+
+function SignupForm() {
   const { signUp, user } = useAuth()
   const nav = useNavigate()
   const [params] = useSearchParams()

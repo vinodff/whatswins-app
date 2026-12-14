@@ -1,0 +1,4 @@
+# Cloudflare Pages: app pages load the plain shell (public pages are pre-built HTML files).
+/app            /shell  200
+/app/*          /shell  200
+/forgot-password /shell 200

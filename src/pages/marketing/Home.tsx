@@ -5,7 +5,8 @@ import { Link } from 'react-router-dom'
 import { FAQS, PLANS, TRIAL_DAYS } from '../../content'
 import { CountUp } from '../../components/marketing/devices'
 import { useMagnet, useMedia, useReducedMotion, useTween, useVisible } from '../../components/marketing/motion'
-import { Faq, FinalBand, Marquee, Reveal, SplitTitle } from '../../components/marketing/kit'
+import { Faq, FinalBand, Marquee, PRIMARY_CTA, Reveal, SplitTitle, usePageTitle } from '../../components/marketing/kit'
+import { CHECKOUT_NOTE, PRELAUNCH, PRELAUNCH_NOTE } from '../../lib/launch'
 import { TryIt } from '../../components/marketing/TryIt'
 import { Bento } from '../../components/marketing/Bento'
 import { AgentStory, BookingStory, BroadcastStory, FollowupStory, HeroStory, InboxStory } from '../../components/marketing/stories'
@@ -34,6 +35,7 @@ const ease = (t: number) => 1 - Math.pow(1 - t, 3)
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v))
 
 export default function Home() {
+  usePageTitle()
   return (
     <>
       <Hero />
@@ -73,11 +75,12 @@ function Hero() {
             ConvoWins answers every customer in seconds, sends the right product with a payment link and books appointments. You wake up to paid orders, not forty unread chats.
           </p>
           <div className="mk-load mt-9 flex flex-wrap gap-3" style={{ animationDelay: '640ms' }}>
-            <Link ref={cta} to="/signup" className="mk-btn">Start {TRIAL_DAYS}-day free trial</Link>
+            <Link ref={cta} to="/signup" className="mk-btn">{PRIMARY_CTA}</Link>
             <a href="#try" className="mk-btn mk-btn-line">Try the AI agent</a>
           </div>
+          {PRELAUNCH && <p className="mk-load mt-5 max-w-[34em] text-[15px] text-grey" style={{ animationDelay: '700ms' }}>{PRELAUNCH_NOTE} Explore the full product in a free sample workspace.</p>}
           <ul className="mk-load mt-9 flex flex-wrap gap-x-6 gap-y-2 text-[15px] font-medium" style={{ animationDelay: '760ms' }}>
-            {['Official Meta Cloud API', 'No card to start', 'Live in under 30 minutes'].map((t) => (
+            {(PRELAUNCH ? ['Official Meta Cloud API', 'Free sample workspace', 'No card needed'] : ['Official Meta Cloud API', 'No card to start', 'Live in under 30 minutes']).map((t) => (
               <li key={t} className="flex items-center gap-2"><span className="grid h-5 w-5 place-items-center rounded-full bg-black text-lime"><Check size={13} strokeWidth={3.5} /></span>{t}</li>
             ))}
           </ul>
@@ -85,6 +88,7 @@ function Hero() {
         <div className="relative mx-auto w-full max-w-[282px] sm:max-w-[300px]">
           <div aria-hidden="true" className="mk-disc absolute left-1/2 top-[40%] -z-0 aspect-square w-[128%] rounded-full bg-lime sm:w-[156%]" />
           <div className="mk-load relative" style={{ animationDelay: '300ms' }}><HeroStory /></div>
+          <p className="relative mt-1 text-center text-[13px] text-grey">Sample shop and sample data.</p>
         </div>
       </div>
     </section>
@@ -99,7 +103,7 @@ function Features() {
       <div className="wrap pb-6 pt-20 md:pt-28">
         <Reveal as="p" className="mk-label mb-5">What it does</Reveal>
         <SplitTitle text="Five jobs done while you run the shop" className="mk-h2 max-w-[13ch]" />
-        <p className="mk-lead mt-6">Each story below is a real flow in ConvoWins. Use the bar under a phone to pause it or jump to any step.</p>
+        <p className="mk-lead mt-6">Each story below is a real flow in ConvoWins, shown with a sample shop and sample data. Use the bar under a phone to pause it or jump to any step.</p>
       </div>
       {wide && !reduced ? <Rail /> : <Stacked />}
     </section>
@@ -241,7 +245,7 @@ function HowItWorks() {
     <section id="how" className="scroll-mt-20">
       <div className="wrap py-20 md:py-28">
         <Reveal as="p" className="mk-label mb-5">How it works</Reveal>
-        <SplitTitle text="Live by this evening" className="mk-h2 max-w-[12ch]" />
+        <SplitTitle text="Four steps to go live" className="mk-h2 max-w-[12ch]" />
         <ol className="mt-14 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
           {STEPS.map(([t, d], i) => (
             <Reveal as="li" key={t} delay={i * 90} className="flex flex-col rounded-[28px] bg-white p-7 transition-transform duration-500 hover:-translate-y-1">
@@ -275,8 +279,13 @@ function Numbers() {
       <div className="wrap py-20 md:py-28">
         <SplitTitle text="Numbers we can promise" className="mk-h2 max-w-[14ch]" />
         <div className="mt-14 grid gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-4">
-          <Stat to={30} suffix=" min" label="or less to connect your number, start to finish" />
-          <Stat to={TRIAL_DAYS} suffix=" days" label="free, with every Growth feature switched on" />
+          {PRELAUNCH ? <>
+            <Stat to={100} suffix="%" label="of the product to try in the free sample workspace" />
+            <Stat to={1} label="shared inbox for WhatsApp and Instagram chats" />
+          </> : <>
+            <Stat to={30} suffix=" min" label="or less to connect your number, start to finish" />
+            <Stat to={TRIAL_DAYS} suffix=" days" label="free, with every Growth feature switched on" />
+          </>}
           <Stat to={0} fixed="₹0" label="markup on Meta’s message fees, billed at cost" />
           <Stat to={24} suffix="×7" label="AI replies, Sundays and festival nights included" />
         </div>
@@ -299,6 +308,7 @@ function PricingTeaser() {
           <div>
             <Reveal as="p" className="mk-label mb-5">Pricing</Reveal>
             <SplitTitle text="Plans that cost less than one lost order" className="mk-h2 max-w-[15ch]" />
+            {PRELAUNCH && <p className="mt-5 max-w-xl rounded-2xl bg-paper px-5 py-4 text-[16px]">{CHECKOUT_NOTE}</p>}
           </div>
           <Reveal className="flex flex-wrap items-center gap-3">
             <div className="relative grid grid-cols-2 rounded-full bg-paper p-1" role="group" aria-label="Billing">
@@ -327,11 +337,11 @@ function PricingTeaser() {
               <ul className="mt-7 flex-1 space-y-2.5 text-[16px]">
                 {p.includes.slice(0, 6).map((t) => <li key={t} className="flex gap-2.5"><Check size={18} strokeWidth={2.75} className="mt-0.5 shrink-0" />{t}</li>)}
               </ul>
-              <Link to={`/signup?plan=${p.id}&billing=${yearly ? 'yearly' : 'monthly'}`} className={clsx('mk-btn mt-8 w-full', p.highlight ? 'mk-btn-dark' : 'mk-btn-line')}>Start free trial</Link>
+              <Link to={PRELAUNCH ? '/signup' : `/signup?plan=${p.id}&billing=${yearly ? 'yearly' : 'monthly'}`} className={clsx('mk-btn mt-8 w-full', p.highlight ? 'mk-btn-dark' : 'mk-btn-line')}>{PRELAUNCH ? 'Explore demo' : 'Start free trial'}</Link>
             </Reveal>
           ))}
         </div>
-        <p className="mt-6 text-[15px] text-grey">Every plan has a {TRIAL_DAYS}-day free trial. Meta’s per-message fees are passed through at cost. Enterprise plans are on the <Link to="/pricing" className="font-semibold text-black underline underline-offset-4">pricing page</Link>.</p>
+        <p className="mt-6 text-[15px] text-grey">{PRELAUNCH ? 'Prices exclude GST.' : `Every plan has a ${TRIAL_DAYS}-day free trial.`} Meta’s per-message fees are passed through at cost. Enterprise plans are on the <Link to="/pricing" className="font-semibold text-black underline underline-offset-4">pricing page</Link>. See our <Link to="/refunds" className="font-semibold text-black underline underline-offset-4">refund and cancellation policy</Link> and <Link to="/delivery" className="font-semibold text-black underline underline-offset-4">digital delivery policy</Link>.</p>
       </div>
     </section>
   )
