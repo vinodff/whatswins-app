@@ -53,11 +53,11 @@ export function Lines({ labels, series, height = 220 }: { labels: string[]; seri
       <svg width={w} height={height} role="img" aria-label={series.map((s) => s.name).join(' and ')}>
         {ticks.map((t) => (
           <g key={t}>
-            <line x1={pad.l} x2={w - pad.r} y1={y(t)} y2={y(t)} stroke="#e2e8e4" />
-            <text x={pad.l - 6} y={y(t) + 4} textAnchor="end" fontSize="11" fill="#6b7772">{t >= 1000 ? `${Math.round(t / 100) / 10}k` : t}</text>
+            <line x1={pad.l} x2={w - pad.r} y1={y(t)} y2={y(t)} stroke="#e2e2db" />
+            <text x={pad.l - 6} y={y(t) + 4} textAnchor="end" fontSize="11" fill="#5f5f58">{t >= 1000 ? `${Math.round(t / 100) / 10}k` : t}</text>
           </g>
         ))}
-        {labels.map((l, i) => (!narrow || i % 2 === 0) && <text key={l + i} x={x(i)} y={height - 6} textAnchor={i === labels.length - 1 ? 'end' : i === 0 ? 'start' : 'middle'} fontSize="11" fill="#6b7772">{l}</text>)}
+        {labels.map((l, i) => (!narrow || i % 2 === 0) && <text key={l + i} x={x(i)} y={height - 6} textAnchor={i === labels.length - 1 ? 'end' : i === 0 ? 'start' : 'middle'} fontSize="11" fill="#5f5f58">{l}</text>)}
         {series.map((s) => (
           <g key={s.name}>
             <polyline fill="none" stroke={s.color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" points={s.values.map((v, i) => `${x(i)},${y(v)}`).join(' ')} />
@@ -78,7 +78,7 @@ export function Meter({ rows }: { rows: { label: string; value: number; display?
       {rows.map((r) => (
         <div key={r.label}>
           <div className="flex justify-between gap-3 text-sm"><span>{r.label}</span><span className="tabular-nums text-ink-2">{r.display ?? r.value.toLocaleString('en-IN')}</span></div>
-          <div className="mt-1 h-2 rounded-full bg-mist"><div className="h-2 rounded-full" style={{ width: `${(r.value / max) * 100}%`, background: r.color ?? '#1a8f57' }} /></div>
+          <div className="mt-1 h-2 rounded-full bg-mist"><div className="h-2 rounded-full" style={{ width: `${(r.value / max) * 100}%`, background: r.color ?? '#111111' }} /></div>
         </div>
       ))}
     </div>

@@ -1,5 +1,5 @@
 // Razorpay webhooks. ?org=<org id> for a business's own Razorpay (order payments),
-// ?org=platform for WhatsWins plan payments. Signature: X-Razorpay-Signature = HMAC-SHA256(body, webhook secret).
+// ?org=platform for ConvoWins plan payments. Signature: X-Razorpay-Signature = HMAC-SHA256(body, webhook secret).
 import { admin, hmacHex, json, safeEqual } from '../_shared/meta.ts'
 import { integration } from '../_shared/integrations.ts'
 import { activatePlan } from '../billing/handler.ts'

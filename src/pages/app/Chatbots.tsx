@@ -7,10 +7,11 @@ import { db, uid, useTable } from '../../lib/store'
 import type { Flow, FlowNode, FlowNodeConfig, FlowNodeType } from '../../lib/types'
 import { aiTestAgent, errorText } from '../../lib/actions'
 import { Badge, Button, EmptyState, Modal, PageHeader, Panel, Toggle, useToast } from '../../components/ui'
+import { GuidePanel, GuideToggle } from '../../components/app/Guide'
 
 const kinds: Record<FlowNodeType, { label: string; icon: typeof Bot; color: string; help: string }> = {
-  trigger: { label: 'Trigger', icon: MousePointerClick, color: '#0f3d2e', help: 'What starts the flow' },
-  message: { label: 'Send message', icon: MessageSquareText, color: '#1a8f57', help: 'Text, image or catalog' },
+  trigger: { label: 'Trigger', icon: MousePointerClick, color: '#000000', help: 'What starts the flow' },
+  message: { label: 'Send message', icon: MessageSquareText, color: '#111111', help: 'Text, image or catalog' },
   buttons: { label: 'Buttons', icon: ListChecks, color: '#2e86e8', help: 'Up to 3 reply buttons' },
   question: { label: 'Ask a question', icon: CircleHelp, color: '#7a4cc2', help: 'Save the answer to a field' },
   condition: { label: 'Condition', icon: GitBranch, color: '#b4572e', help: 'Branch on tag or answer' },
@@ -128,7 +129,8 @@ export function ChatbotBuilder() {
   const maxX = Math.max(...draft.nodes.map((n) => n.x)) + W + 200, maxY = Math.max(...draft.nodes.map((n) => n.y)) + H + 200
 
   return (
-    <div className="flex h-[calc(100vh-56px-37px)] flex-col bg-white lg:h-[calc(100vh-37px)]">
+    <div className="relative flex h-[calc(100vh-56px-37px)] flex-col bg-white lg:h-[calc(100vh-37px)]">
+      <GuidePanel floating />
       <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3">
         <Link to="/app/chatbots" className="rounded-full p-1.5 hover:bg-mist" aria-label="Back to chatbots"><ArrowLeft size={20} /></Link>
         <input aria-label="Flow name" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} className="min-w-0 flex-1 rounded-lg px-2 py-1 text-lg font-bold outline-none hover:bg-mist focus:bg-mist" />
@@ -137,8 +139,9 @@ export function ChatbotBuilder() {
         </select>
         <input aria-label="Trigger value" value={draft.trigger_value} onChange={(e) => setDraft({ ...draft, trigger_value: e.target.value })} className="field w-44 py-1.5 text-sm" placeholder="hi, hello" />
         <label className="flex items-center gap-2 text-sm font-medium">Live <Toggle label="Flow live" checked={draft.active} onChange={(v) => setDraft({ ...draft, active: v })} /></label>
+        <GuideToggle compact />
         <Button size="sm" variant="outline" onClick={() => setTest(true)}><Play size={14} />Test</Button>
-        <Button size="sm" onClick={save}>Save</Button>
+        <Button size="sm" variant="lime" onClick={save}>Save</Button>
       </div>
       <div className="flex min-h-0 flex-1">
         <div className="hidden w-52 shrink-0 space-y-1 overflow-y-auto border-r border-line p-3 md:block">
@@ -148,7 +151,7 @@ export function ChatbotBuilder() {
             return <button key={k} onClick={() => addNode(k)} className="flex w-full items-center gap-2.5 rounded-xl p-2 text-left hover:bg-mist"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-white" style={{ background: K.color }}><K.icon size={16} /></span><span className="leading-tight"><span className="block text-[15px] font-semibold">{K.label}</span><span className="text-[12px] text-ink-3">{K.help}</span></span></button>
           })}
         </div>
-        <div ref={canvas} className="relative flex-1 overflow-auto bg-mist" style={{ backgroundImage: 'radial-gradient(#cfd8d3 1px, transparent 1px)', backgroundSize: '20px 20px' }} onPointerMove={onMove} onPointerUp={() => (drag.current = null)} onClick={(e) => e.target === e.currentTarget && setSel(null)}>
+        <div ref={canvas} className="relative flex-1 overflow-auto bg-mist" style={{ backgroundImage: 'radial-gradient(#d2d2ca 1px, transparent 1px)', backgroundSize: '20px 20px' }} onPointerMove={onMove} onPointerUp={() => (drag.current = null)} onClick={(e) => e.target === e.currentTarget && setSel(null)}>
           <svg className="pointer-events-none absolute left-0 top-0" width={maxX} height={maxY}>
             {draft.nodes.flatMap((n) => (n.next ?? []).map((t, i) => {
               const to = draft.nodes.find((m) => m.id === t); if (!to) return null
@@ -161,7 +164,7 @@ export function ChatbotBuilder() {
               const K = kinds[n.type]
               return (
                 <div key={n.id} onPointerDown={(e) => onDown(e, n)} style={{ left: n.x, top: n.y, width: W }}
-                  className={clsx('absolute cursor-grab touch-none select-none rounded-2xl border-2 bg-white shadow-sm active:cursor-grabbing', sel === n.id ? 'border-tick' : 'border-transparent')}>
+                  className={clsx('absolute cursor-grab touch-none select-none rounded-2xl border-2 bg-white shadow-sm active:cursor-grabbing', sel === n.id ? 'border-black shadow-[0_0_0_4px_#b8f000]' : 'border-transparent')}>
                   <div className="flex items-center gap-2 rounded-t-[14px] px-3 py-2 text-white" style={{ background: K.color }}><K.icon size={15} /><span className="truncate text-sm font-semibold">{n.title}</span></div>
                   <div className="px-3 py-2 text-[13px] leading-snug text-ink-2"><span className="line-clamp-2">{summary(n, forms) || K.help}</span>
                     {n.options && <div className="mt-1.5 space-y-1">{n.options.map((o) => <div key={o} className="rounded-md bg-tick-soft px-2 py-0.5 text-[12px] font-semibold text-[#1d5fae]">{o}</div>)}</div>}

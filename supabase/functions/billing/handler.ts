@@ -1,4 +1,4 @@
-// WhatsWins plan payments with Razorpay Checkout (platform account).
+// ConvoWins plan payments with Razorpay Checkout (platform account).
 // { action: 'create_order', plan, billing } → order for Checkout.js; { action: 'verify', razorpay_order_id, razorpay_payment_id, razorpay_signature }.
 import { admin, callerOrg, cors, hmacHex, json, safeEqual, type DB } from '../_shared/meta.ts'
 import { razorpay } from '../_shared/integrations.ts'

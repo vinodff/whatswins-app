@@ -4,7 +4,7 @@ import { Fragment, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { COMPARE_ROWS, FAQS, META_RATES, PLANS, TRIAL_DAYS, type Currency } from '../../content'
 import { Tabs } from '../../components/ui'
-import { CtaButtons, Faq } from './Home'
+import { Faq, FinalBand, PageHero, Reveal } from '../../components/marketing/kit'
 
 type Billing = 'monthly' | 'yearly'
 type CurOpt = Currency | 'AED' | 'GBP' | 'EUR'
@@ -20,61 +20,57 @@ export default function Pricing() {
 
   return (
     <>
-      <section className="bg-forest text-white">
-        <div className="wrap pb-10 pt-14">
-          <h1 className="max-w-3xl text-[clamp(38px,5.4vw,64px)] font-extrabold leading-[1]">Pay for the software. Meta’s message fees at cost.</h1>
-          <p className="mt-4 max-w-2xl text-lg text-white/80">Every plan includes the official Cloud API setup and a {TRIAL_DAYS}-day free trial. Prices exclude 18% GST.</p>
-          <div className="mt-8 flex flex-wrap items-center gap-3">
-            <div className="rounded-full bg-white/10 p-1">
-              {(['monthly', 'yearly'] as Billing[]).map((b) => (
-                <button key={b} onClick={() => setBilling(b)} aria-pressed={billing === b}
-                  className={clsx('rounded-full px-4 py-2 text-[15px] font-semibold', billing === b ? 'bg-white text-forest' : 'text-white/80')}>
-                  {b === 'monthly' ? 'Monthly' : 'Yearly, 2 months free'}
-                </button>
-              ))}
-            </div>
-            <label className="flex items-center gap-2 text-[15px] text-white/80">
-              Currency
-              <select value={curOpt} onChange={(e) => setCurOpt(e.target.value as CurOpt)} className="rounded-full border border-white/20 bg-forest-2 px-3 py-2 font-semibold text-white">
-                {['INR', 'USD', 'AED', 'GBP', 'EUR'].map((c) => <option key={c}>{c}</option>)}
-              </select>
-            </label>
+      <PageHero label="Pricing" title="Simple plans. Meta fees at cost." sub={`Every plan includes the official Cloud API setup and a ${TRIAL_DAYS}-day free trial. Prices exclude 18% GST.`}>
+        <div className="mt-9 flex flex-wrap items-center gap-3">
+          <div className="rounded-full bg-black/[.06] p-1">
+            {(['monthly', 'yearly'] as Billing[]).map((b) => (
+              <button key={b} onClick={() => setBilling(b)} aria-pressed={billing === b}
+                className={clsx('rounded-full px-5 py-2.5 text-[15px] font-semibold transition-colors', billing === b ? 'bg-black text-white' : 'text-black/75 hover:text-black')}>
+                {b === 'monthly' ? 'Monthly' : 'Yearly, 2 months free'}
+              </button>
+            ))}
           </div>
-          {salesOnly && <p className="mt-4 rounded-xl bg-white/10 px-4 py-3 text-[15px]">Plans in {curOpt} are set up by our team. <Link to="/demo" className="font-semibold underline">Talk to sales</Link> and we’ll send a quote within one working day. Prices below are in USD for reference.</p>}
+          <label className="flex items-center gap-2 text-[15px] font-medium">
+            Currency
+            <select value={curOpt} onChange={(e) => setCurOpt(e.target.value as CurOpt)} className="rounded-full border border-black/20 bg-white px-4 py-2.5 font-semibold">
+              {['INR', 'USD', 'AED', 'GBP', 'EUR'].map((c) => <option key={c}>{c}</option>)}
+            </select>
+          </label>
         </div>
-      </section>
+        {salesOnly && <p className="mt-5 max-w-2xl rounded-2xl bg-white px-5 py-4 text-[15px]">Plans in {curOpt} are set up by our team. <Link to="/demo" className="font-semibold underline underline-offset-4">Talk to sales</Link> and we’ll send a quote within one working day. Prices below are in USD for reference.</p>}
+      </PageHero>
 
-      <section className="bg-forest pb-16">
+      <section className="pb-20">
         <div className="wrap grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-          {PLANS.map((p) => {
+          {PLANS.map((p, i) => {
             const price = billing === 'monthly' ? p.monthly[cur] : p.yearly[cur]
             const perMonth = billing === 'yearly' && price ? price / 12 : null
             return (
-              <div key={p.id} className={clsx('flex flex-col rounded-3xl p-6', p.highlight ? 'bg-bubble text-forest ring-2 ring-bubble' : 'bg-white')}>
+              <Reveal key={p.id} delay={i * 80} className={clsx('flex flex-col rounded-[30px] p-7', p.highlight ? 'bg-lime' : 'bg-white')}>
                 <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-2xl font-extrabold">{p.name}</h2>
-                  {p.highlight && <span className="rounded-full bg-forest px-2.5 py-0.5 text-[13px] font-semibold text-white">Most chosen</span>}
+                  <h2 className="text-[34px] font-[820] uppercase leading-none [font-stretch:66%]">{p.name}</h2>
+                  {p.highlight && <span className="rounded-full bg-black px-3 py-1 text-[13px] font-semibold text-white">Most chosen</span>}
                 </div>
-                <p className="mt-2 min-h-[3em] text-ink-2">{p.blurb}</p>
+                <p className="mt-3 min-h-[3em] text-black/75">{p.blurb}</p>
                 <div className="mt-5">
                   {price == null ? (
-                    <div className="text-4xl font-extrabold">Custom</div>
+                    <div className="text-[64px] font-[820] uppercase leading-[.85] [font-stretch:62%]">Custom</div>
                   ) : (
                     <>
-                      <div className="text-4xl font-extrabold tabular-nums">{money(price, cur)}<span className="text-base font-medium text-ink-3"> /{billing === 'monthly' ? 'month' : 'year'}</span></div>
-                      {perMonth && <div className="mt-1 text-sm text-ink-3">{money(perMonth, cur)} a month, billed yearly</div>}
+                      <div className="flex flex-wrap items-baseline gap-x-1.5"><span className="text-[64px] font-[820] leading-[.85] tabular-nums [font-stretch:62%]">{money(price, cur)}</span><span className="text-[15px] text-black/75">/{billing === 'monthly' ? 'month' : 'year'}</span></div>
+                      {perMonth && <div className="mt-1.5 text-sm text-black/75">{money(perMonth, cur)} a month, billed yearly</div>}
                     </>
                   )}
                 </div>
-                <div className="mt-1 text-sm font-semibold">{p.seats}</div>
+                <div className="mt-2 text-sm font-semibold">{p.seats}</div>
                 <Link to={p.id === 'enterprise' || salesOnly ? '/demo' : `/signup?plan=${p.id}&billing=${billing}`}
-                  className={clsx('mt-5 inline-flex h-11 items-center justify-center rounded-full font-semibold', p.highlight ? 'bg-forest text-white hover:bg-forest-2' : 'bg-leaf text-white hover:bg-leaf-2')}>
+                  className={clsx('mk-btn mk-btn-sm mt-6 w-full', p.highlight ? 'mk-btn-dark' : 'mk-btn-line')}>
                   {salesOnly && p.id !== 'enterprise' ? 'Talk to sales' : p.cta}
                 </Link>
-                <ul className="mt-6 space-y-2.5 text-[15px]">
-                  {p.includes.map((f) => <li key={f} className="flex gap-2"><Check size={18} className="mt-0.5 shrink-0 text-leaf" />{f}</li>)}
+                <ul className="mt-7 space-y-2.5 text-[15px]">
+                  {p.includes.map((f) => <li key={f} className="flex gap-2"><Check size={18} strokeWidth={2.75} className="mt-0.5 shrink-0" />{f}</li>)}
                 </ul>
-              </div>
+              </Reveal>
             )
           })}
         </div>
@@ -82,27 +78,27 @@ export default function Pricing() {
 
       <MetaCalculator cur={cur} billing={billing} />
 
-      <section className="border-t border-line">
-        <div className="wrap py-16">
-          <h2 className="text-[clamp(28px,3.4vw,40px)] font-extrabold">Compare plans in detail</h2>
+      <section className="bg-white">
+        <div className="wrap py-20">
+          <Reveal as="h2" className="mk-h2 max-w-[12ch]">Compare plans in detail</Reveal>
           <div className="scroll-x mt-8">
             <table className="w-full min-w-[720px] border-collapse text-left text-[15px]">
               <thead>
-                <tr className="border-b-2 border-forest">
+                <tr className="border-b-2 border-black">
                   <th className="py-3 pr-4 font-semibold">Feature</th>
-                  {PLANS.map((p) => <th key={p.id} className={clsx('px-3 py-3 font-bold', p.highlight && 'bg-bubble/60')}>{p.name}</th>)}
+                  {PLANS.map((p) => <th key={p.id} className={clsx('px-3 py-3 font-bold', p.highlight && 'bg-lime')}>{p.name}</th>)}
                 </tr>
               </thead>
               <tbody>
                 {COMPARE_ROWS.map((g) => (
                   <Fragment key={g.group}>
-                    <tr><td colSpan={5} className="pb-2 pt-7 text-lg font-bold">{g.group}</td></tr>
+                    <tr><td colSpan={5} className="pb-2 pt-9 text-[22px] font-[800] uppercase [font-stretch:70%]">{g.group}</td></tr>
                     {g.rows.map(([label, vals]) => (
-                      <tr key={label} className="border-b border-line">
+                      <tr key={label} className="border-b border-black/10">
                         <td className="py-3 pr-4">{label}</td>
                         {vals.map((v, i) => (
-                          <td key={i} className={clsx('px-3 py-3', PLANS[i].highlight && 'bg-bubble/30')}>
-                            {v === true ? <Check size={18} className="text-leaf" aria-label="Included" /> : v === false ? <X size={18} className="text-ink-3/60" aria-label="Not included" /> : <span>{v}</span>}
+                          <td key={i} className={clsx('px-3 py-3', PLANS[i].highlight && 'bg-lime/25')}>
+                            {v === true ? <Check size={18} strokeWidth={2.75} aria-label="Included" /> : v === false ? <X size={18} className="text-grey-2/60" aria-label="Not included" /> : <span>{v}</span>}
                           </td>
                         ))}
                       </tr>
@@ -115,19 +111,14 @@ export default function Pricing() {
         </div>
       </section>
 
-      <section className="bg-mist">
-        <div className="wrap grid gap-8 py-16 lg:grid-cols-[1fr_2fr]">
-          <h2 className="text-[clamp(28px,3.4vw,40px)] font-extrabold">Pricing questions</h2>
+      <section>
+        <div className="wrap grid gap-10 py-20 lg:grid-cols-[.8fr_1.2fr]">
+          <Reveal as="h2" className="mk-h2">Pricing questions</Reveal>
           <Faq items={[FAQS[3], FAQS[5], FAQS[6], ['Is GST charged?', 'Yes. Plan prices and Meta fees shown here exclude 18% GST, which appears on your invoice with our GSTIN so you can claim input credit.'], ['What happens after the free trial?', 'Your workspace, contacts and flows stay as they are. Pick a plan to keep sending; nothing is deleted for 30 days if you decide to wait.']]} />
         </div>
       </section>
 
-      <section className="bg-forest text-white">
-        <div className="wrap flex flex-wrap items-center justify-between gap-8 py-14">
-          <h2 className="max-w-xl text-[clamp(28px,3.6vw,44px)] font-extrabold">Try every feature free for {TRIAL_DAYS} days.</h2>
-          <CtaButtons />
-        </div>
-      </section>
+      <FinalBand title={`Try it free for ${TRIAL_DAYS} days.`} />
     </>
   )
 }
@@ -151,25 +142,25 @@ function MetaCalculator({ cur, billing }: { cur: Currency; billing: Billing }) {
 
   return (
     <section>
-      <div className="wrap py-16">
-        <h2 className="max-w-2xl text-[clamp(28px,3.4vw,40px)] font-extrabold">Estimate your monthly bill</h2>
-        <p className="mt-2 max-w-2xl text-ink-2">Meta charges per delivered template message by category. These are Meta’s India rates from October 2026; check Meta’s live rate card before you budget.</p>
+      <div className="wrap pb-20">
+        <Reveal as="h2" className="mk-h2 max-w-[12ch]">Estimate your monthly bill</Reveal>
+        <p className="mk-lead mt-5">Meta charges per delivered template message by category. These are Meta’s India rates from October 2026; check Meta’s live rate card before you budget.</p>
         <div className="mt-8 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
           <div className="space-y-5">
             {lines.map((l) => (
               <div key={l.key} className="grid items-center gap-3 sm:grid-cols-[1fr_140px_110px]">
                 <label htmlFor={`v-${l.key}`} className="leading-tight">
                   <span className="block font-semibold">{l.label}</span>
-                  <span className="text-sm text-ink-3">{l.help}</span>
+                  <span className="text-sm text-grey-2">{l.help}</span>
                 </label>
                 <input id={`v-${l.key}`} type="number" min={0} step={100} inputMode="numeric" className="field tabular-nums"
                   value={vol[l.key]} onChange={(e) => setVol({ ...vol, [l.key]: Math.max(0, Number(e.target.value) || 0) })} />
-                <span className="text-right text-sm text-ink-3 tabular-nums">{money(l.rate, cur, cur === 'INR' ? 3 : 4)} each</span>
+                <span className="text-right text-sm text-grey-2 tabular-nums">{money(l.rate, cur, cur === 'INR' ? 3 : 4)} each</span>
               </div>
             ))}
             <Tabs value={plan} onChange={setPlan} items={[{ value: 'starter', label: 'Starter' }, { value: 'growth', label: 'Growth' }, { value: 'pro', label: 'Pro' }]} />
           </div>
-          <div className="self-start rounded-3xl bg-forest p-6 text-white">
+          <div className="self-start rounded-[30px] bg-black p-7 text-white">
             <dl className="space-y-3 text-[15px]">
               {lines.map((l) => (
                 <div key={l.key} className="flex justify-between gap-3"><dt className="text-white/70">{l.label}</dt><dd className="tabular-nums">{money(l.rate * l.qty, cur)}</dd></div>
@@ -177,7 +168,7 @@ function MetaCalculator({ cur, billing }: { cur: Currency; billing: Billing }) {
               <div className="flex justify-between gap-3 border-t border-white/15 pt-3"><dt className="text-white/70">{p.name} plan ({billing})</dt><dd className="tabular-nums">{money(planMonthly, cur)}</dd></div>
             </dl>
             <div className="mt-5 text-sm text-white/70">Estimated per month, before GST</div>
-            <div className="text-[clamp(36px,5vw,52px)] font-extrabold tabular-nums leading-tight">{money(total, cur)}</div>
+            <div className="text-[clamp(56px,6vw,84px)] font-[820] leading-[.9] text-lime tabular-nums [font-stretch:62%]">{money(total, cur)}</div>
             <div className="mt-1 text-sm text-white/70">Meta fees {money(meta, cur)} are billed at cost.</div>
           </div>
         </div>

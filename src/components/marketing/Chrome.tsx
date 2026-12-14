@@ -1,21 +1,21 @@
 import clsx from 'clsx'
 import { ChevronDown, Menu, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { MODULES, INDUSTRIES, TRIAL_DAYS } from '../../content'
-import { Logo } from '../ui'
+import { MkLogo } from './kit'
 
-const navLink = (dark: boolean) => ({ isActive }: { isActive: boolean }) =>
-  clsx('rounded-full px-3 py-2 text-[15px] font-medium transition-colors', dark ? (isActive ? 'text-bubble' : 'text-white/75 hover:text-white') : isActive ? 'text-forest' : 'text-ink-2 hover:text-ink')
+const navLink = ({ isActive }: { isActive: boolean }) =>
+  clsx('rounded-full px-3.5 py-2 text-[15px] font-medium transition-colors', isActive ? 'bg-black text-white' : 'text-black/75 hover:text-black')
 
-function Dropdown({ label, dark, children }: { label: string; dark: boolean; children: React.ReactNode }) {
+function Dropdown({ label, children }: { label: string; children: React.ReactNode }) {
   const [open, setOpen] = useState(false)
   return (
     <div className="relative" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
-      <button className={clsx('inline-flex items-center gap-1 rounded-full px-3 py-2 text-[15px] font-medium', dark ? 'text-white/75 hover:text-white' : 'text-ink-2 hover:text-ink')} aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-        {label} <ChevronDown size={15} />
+      <button className="inline-flex items-center gap-1 rounded-full px-3.5 py-2 text-[15px] font-medium text-black/75 hover:text-black" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        {label} <ChevronDown size={15} className={clsx('transition-transform duration-300', open && 'rotate-180')} />
       </button>
-      {open && <div className="absolute left-0 top-full z-40 pt-2"><div className="anim-rise w-[560px] rounded-2xl border border-line bg-white p-3 text-ink shadow-xl">{children}</div></div>}
+      {open && <div className="absolute left-0 top-full z-40 pt-2"><div className="mk-load w-[580px] rounded-[26px] bg-white p-3 shadow-[0_24px_60px_-20px_rgb(0_0_0/.35)]" style={{ animationDuration: '.45s' }}>{children}</div></div>}
     </div>
   )
 }
@@ -23,54 +23,68 @@ function Dropdown({ label, dark, children }: { label: string; dark: boolean; chi
 export function Header() {
   const [open, setOpen] = useState(false)
   const loc = useLocation()
+  const ref = useRef<HTMLElement>(null)
   useEffect(() => setOpen(false), [loc.pathname])
-  const dark = loc.pathname === '/'
-  const quiet = dark ? 'text-white/75 hover:text-white' : 'text-ink-2 hover:text-ink'
+  useEffect(() => {
+    let raf = 0
+    const on = () => {
+      if (raf) return
+      raf = requestAnimationFrame(() => {
+        raf = 0
+        const max = document.documentElement.scrollHeight - window.innerHeight
+        ref.current?.style.setProperty('--sp', String(max > 0 ? window.scrollY / max : 0))
+      })
+    }
+    on()
+    window.addEventListener('scroll', on, { passive: true })
+    return () => { window.removeEventListener('scroll', on); cancelAnimationFrame(raf) }
+  }, [loc.pathname])
   return (
-    <header className={clsx('sticky top-0 z-40 border-b backdrop-blur', dark ? 'border-white/10 bg-night text-white' : 'border-line bg-white/95')}>
+    <header ref={ref} className="sticky top-0 z-40 border-b border-black/10 bg-paper/90 backdrop-blur-md">
+      <span className="mk-progress" aria-hidden="true" />
       <div className="wrap flex h-16 items-center justify-between gap-4">
-        <Link to="/" aria-label="WhatsWins home"><Logo light={dark} /></Link>
-        <nav className="hidden items-center lg:flex" aria-label="Main">
-          <Dropdown label="Product" dark={dark}>
+        <Link to="/" aria-label="ConvoWins home"><MkLogo /></Link>
+        <nav className="hidden items-center gap-0.5 lg:flex" aria-label="Main">
+          <Dropdown label="Product">
             <div className="grid grid-cols-2 gap-1">
               {MODULES.map((m) => (
-                <Link key={m.key} to={`/features#${m.key}`} className="rounded-xl p-3 hover:bg-mist">
+                <Link key={m.key} to={`/features#${m.key}`} className="rounded-2xl p-3 hover:bg-paper">
                   <div className="font-semibold">{m.name}</div>
-                  <div className="text-sm text-ink-3 leading-snug">{m.line}</div>
+                  <div className="text-sm leading-snug text-grey">{m.line}</div>
                 </Link>
               ))}
             </div>
           </Dropdown>
-          <Dropdown label="Solutions" dark={dark}>
+          <Dropdown label="Solutions">
             <div className="grid grid-cols-2 gap-1">
               {INDUSTRIES.map((i) => (
-                <Link key={i.key} to={`/solutions#${i.key}`} className="rounded-xl p-3 hover:bg-mist">
+                <Link key={i.key} to={`/solutions#${i.key}`} className="rounded-2xl p-3 hover:bg-paper">
                   <div className="font-semibold">{i.name}</div>
-                  <div className="text-sm text-ink-3 leading-snug">{i.uses[0]}</div>
+                  <div className="text-sm leading-snug text-grey">{i.uses[0]}</div>
                 </Link>
               ))}
             </div>
           </Dropdown>
-          <NavLink to="/pricing" className={navLink(dark)}>Pricing</NavLink>
-          <NavLink to="/integrations" className={navLink(dark)}>Integrations</NavLink>
-          <NavLink to="/developers" className={navLink(dark)}>Developers</NavLink>
+          <NavLink to="/pricing" className={navLink}>Pricing</NavLink>
+          <NavLink to="/integrations" className={navLink}>Integrations</NavLink>
+          <NavLink to="/developers" className={navLink}>Developers</NavLink>
         </nav>
-        <div className="hidden items-center gap-2 lg:flex">
-          <Link to="/demo" className={clsx('rounded-full px-3 py-2 text-[15px] font-medium', quiet)}>Book a demo</Link>
-          <Link to="/login" className={clsx('rounded-full px-3 py-2 text-[15px] font-medium', quiet)}>Log in</Link>
-          <Link to="/signup" className={clsx('inline-flex h-10 items-center rounded-full px-4 text-[15px] font-semibold', dark ? 'bg-bubble text-forest hover:bg-white' : 'bg-leaf text-white hover:bg-leaf-2')}>Start free trial</Link>
+        <div className="hidden items-center gap-1 lg:flex">
+          <Link to="/demo" className="rounded-full px-3.5 py-2 text-[15px] font-medium text-black/75 hover:text-black">Book a demo</Link>
+          <Link to="/login" className="rounded-full px-3.5 py-2 text-[15px] font-medium text-black/75 hover:text-black">Log in</Link>
+          <Link to="/signup" className="mk-btn mk-btn-sm ml-1">Start free trial</Link>
         </div>
-        <button className="rounded-full p-2 lg:hidden" onClick={() => setOpen((o) => !o)} aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open}>
-          {open ? <X /> : <Menu />}
+        <button className="grid h-11 w-11 place-items-center rounded-full bg-black text-white lg:hidden" onClick={() => setOpen((o) => !o)} aria-label={open ? 'Close menu' : 'Open menu'} aria-expanded={open}>
+          {open ? <X size={20} /> : <Menu size={20} />}
         </button>
       </div>
       {open && (
-        <div className="border-t border-line bg-white text-ink lg:hidden">
-          <nav className="wrap flex flex-col py-3" aria-label="Mobile">
-            {[['/features', 'Product'], ['/solutions', 'Solutions'], ['/pricing', 'Pricing'], ['/integrations', 'Integrations'], ['/developers', 'Developers'], ['/demo', 'Book a demo'], ['/login', 'Log in']].map(([to, l]) => (
-              <Link key={to} to={to} className="rounded-xl px-2 py-3 text-lg font-semibold hover:bg-mist">{l}</Link>
+        <div className="border-t border-black/10 bg-paper lg:hidden">
+          <nav className="wrap flex flex-col py-4" aria-label="Mobile">
+            {[['/features', 'Product'], ['/solutions', 'Solutions'], ['/pricing', 'Pricing'], ['/integrations', 'Integrations'], ['/developers', 'Developers'], ['/demo', 'Book a demo'], ['/login', 'Log in']].map(([to, l], i) => (
+              <Link key={to} to={to} className="mk-load border-b border-black/10 py-3 text-[30px] font-[820] uppercase leading-none [font-stretch:66%]" style={{ animationDelay: `${i * 40}ms`, animationDuration: '.6s' }}>{l}</Link>
             ))}
-            <Link to="/signup" className="mt-2 inline-flex h-12 items-center justify-center rounded-full bg-leaf font-semibold text-white">Start {TRIAL_DAYS}-day free trial</Link>
+            <Link to="/signup" className="mk-btn mt-5">Start {TRIAL_DAYS}-day free trial</Link>
           </nav>
         </div>
       )}
@@ -87,25 +101,30 @@ const footerCols: [string, [string, string][]][] = [
 
 export function Footer() {
   return (
-    <footer className="bg-forest text-white/80">
-      <div className="wrap grid gap-10 py-14 md:grid-cols-[1.3fr_repeat(4,1fr)]">
+    <footer className="bg-black text-white/75">
+      <div className="wrap grid gap-10 pb-12 pt-16 md:grid-cols-[1.3fr_repeat(4,1fr)]">
         <div>
-          <Logo light />
-          <p className="mt-4 max-w-xs text-[15px] leading-relaxed">WhatsApp automation for Indian businesses, built on Meta’s official Cloud API.</p>
+          <MkLogo light />
+          <p className="mt-4 max-w-xs text-[15px] leading-relaxed">WhatsApp sales and support for Indian businesses, built on Meta’s official Cloud API.</p>
         </div>
         {footerCols.map(([title, links]) => (
           <div key={title}>
-            <h3 className="mb-3 text-[15px] font-bold text-white">{title}</h3>
+            <h2 className="mb-3 text-[15px] font-bold text-white">{title}</h2>
             <ul className="space-y-2 text-[15px]">
-              {links.map(([l, to]) => <li key={l}><Link to={to} className="hover:text-white">{l}</Link></li>)}
+              {links.map(([l, to]) => <li key={l}><Link to={to} className="hover:text-lime">{l}</Link></li>)}
             </ul>
           </div>
         ))}
       </div>
-      <div className="border-t border-white/10">
-        <div className="wrap flex flex-wrap justify-between gap-3 py-5 text-sm text-white/60">
-          <p>© {new Date().getFullYear()} WhatsWins. All rights reserved.</p>
-          <p className="max-w-xl">WhatsApp is a trademark of WhatsApp LLC. WhatsWins is an independent product and is not affiliated with or endorsed by Meta.</p>
+      <div className="wrap" aria-hidden="true">
+        <svg viewBox="0 0 1000 176" className="block w-full select-none" role="presentation">
+          <text x="0" y="168" textLength="1000" lengthAdjust="spacingAndGlyphs" fill="rgb(255 255 255 / .08)" style={{ font: "820 224px 'Archivo Variable', sans-serif", fontStretch: '62%' }}>CONVOWINS</text>
+        </svg>
+      </div>
+      <div className="border-t border-white/15">
+        <div className="wrap flex flex-wrap justify-between gap-3 py-5 text-sm text-white/65">
+          <p>© {new Date().getFullYear()} ConvoWins. All rights reserved.</p>
+          <p className="max-w-xl">WhatsApp is a trademark of WhatsApp LLC. ConvoWins is an independent product and is not affiliated with or endorsed by Meta.</p>
         </div>
       </div>
     </footer>
@@ -119,9 +138,10 @@ export function MarketingLayout() {
     else window.scrollTo(0, 0)
   }, [pathname, hash])
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="mk flex min-h-screen flex-col">
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-50 focus:rounded-full focus:bg-lime focus:px-4 focus:py-2 focus:font-semibold">Skip to content</a>
       <Header />
-      <main className="flex-1"><Outlet /></main>
+      <main id="main" className="flex-1"><Outlet /></main>
       <Footer />
     </div>
   )

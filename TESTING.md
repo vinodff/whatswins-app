@@ -1,6 +1,6 @@
-# Testing WhatsWins
+# Testing ConvoWins
 
-WhatsWins handles customers' messages and money, so the tests focus on the paths where a bug costs a sale, leaks data or spams someone.
+ConvoWins handles customers' messages and money, so the tests focus on the paths where a bug costs a sale, leaks data or spams someone.
 
 ```
             /  Browser  \        111 checks · every page on desktop and phone, accessibility, key flows

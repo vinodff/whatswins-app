@@ -1,4 +1,4 @@
-# WhatsWins
+# ConvoWins
 
 WhatsApp Business API platform for Indian businesses. It includes a marketing site with a pricing page and a Meta fee calculator, a full dashboard, and a Supabase backend that talks to Meta's WhatsApp Cloud API (Graph API v27.0).
 
@@ -38,7 +38,7 @@ Everything below is built for real Supabase tables and Meta's Cloud API (Graph A
 
 ## Server functions
 
-All server code runs as one Supabase Edge Function, `whatswins`, at `https://<project-ref>.supabase.co/functions/v1/whatswins/<route>`. Each route checks who is calling.
+All server code runs as one Supabase Edge Function, `whatswins`, at `https://<project-ref>.supabase.co/functions/v1/whatswins/<route>`. Each route checks who is calling. (The function kept its original name when the product was renamed to ConvoWins, so webhook URLs and the scheduler did not have to change.)
 
 | Route | Who calls it |
 |---|---|
@@ -122,7 +122,9 @@ On Vercel or Netlify, import the repo with build command `npm run build` and out
 ## Where to change things
 
 - Plans, prices, trial length and Meta rates: `src/content.ts`
-- Colours and fonts: `src/index.css`
+- Colours and fonts: `src/index.css` (dashboard) and `src/marketing.css` (marketing site: off-white, black, lime `#B8F000`, Archivo at 62% width)
+- Home page stories (the animated phone and laptop mockups): `src/components/marketing/stories.tsx`. Each story is a list of beat durations; the device parts are in `devices.tsx` and the timeline engine is in `motion.ts`. Each story has a caption per step and a bar to pause it or jump to any step; stories play only while on screen and rest on their last beat when the visitor's system asks for reduced motion.
+- "Try it yourself" chat (scripted questions and the behind-the-scenes steps): `src/components/marketing/TryIt.tsx`. The everything-included grid: `src/components/marketing/Bento.tsx`.
 - Sample data: `src/lib/demo-data.ts`
 - Data layer (Supabase or demo): `src/lib/store.ts`
 - Graph API version: `supabase/functions/_shared/meta.ts`
@@ -133,4 +135,4 @@ On Vercel or Netlify, import the repo with build command `npm run build` and out
 - Two-way CRM sync (changes in HubSpot or Zoho flowing back).
 - Meta's 2027 account-model changes: replace `paid_messaging_account_id` with `messaging_account_id` and store WAAC IDs (the `wa_accounts` table already has the columns).
 
-WhatsApp is a trademark of WhatsApp LLC. WhatsWins is independent and not affiliated with Meta.
+WhatsApp is a trademark of WhatsApp LLC. ConvoWins is independent and not affiliated with Meta.

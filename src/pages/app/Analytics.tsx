@@ -23,7 +23,7 @@ export default function Analytics() {
 
   function exportCsv() {
     const esc = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`
-    const lines: unknown[][] = [['WhatsWins analytics', `last ${range} days`, new Date().toLocaleString('en-IN')], [],
+    const lines: unknown[][] = [['ConvoWins analytics', `last ${range} days`, new Date().toLocaleString('en-IN')], [],
       ['Metric', 'Value'],
       ['Median first reply (minutes)', live ? st?.first_reply_minutes ?? '' : 4],
       ['Chats resolved', live ? st?.resolved ?? 0 : 312],
@@ -34,7 +34,7 @@ export default function Analytics() {
       ['Contact source', 'Contacts'], ...sources]
     const blob = new Blob([lines.map((r) => r.map(esc).join(',')).join('\n')], { type: 'text/csv' })
     const a = document.createElement('a')
-    a.href = URL.createObjectURL(blob); a.download = `whatswins-analytics-${range}d.csv`; a.click()
+    a.href = URL.createObjectURL(blob); a.download = `convowins-analytics-${range}d.csv`; a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 1000)
   }
 
@@ -51,10 +51,10 @@ export default function Analytics() {
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <Panel className="p-5"><h2 className="text-lg font-bold">Revenue from WhatsApp</h2>
-          <div className="mt-4"><Lines labels={revWeeks.map((w) => w.week)} series={[{ name: 'Orders (₹)', color: '#1a8f57', values: revWeeks.map((w) => Number(w.orders)) }, { name: 'Payment links (₹)', color: '#2e86e8', values: revWeeks.map((w) => Number(w.links)) }]} /></div>
+          <div className="mt-4"><Lines labels={revWeeks.map((w) => w.week)} series={[{ name: 'Orders (₹)', color: '#111111', values: revWeeks.map((w) => Number(w.orders)) }, { name: 'Payment links (₹)', color: '#2e86e8', values: revWeeks.map((w) => Number(w.links)) }]} /></div>
         </Panel>
         <Panel className="p-5"><h2 className="text-lg font-bold">Broadcast funnel</h2>
-          <div className="mt-4"><Bars data={done.map((c) => ({ label: c.name.split(' ').slice(0, 2).join(' '), values: [c.stats.sent, c.stats.read, c.stats.replied] }))} series={[{ name: 'Sent', color: '#1a8f57' }, { name: 'Read', color: '#2e86e8' }, { name: 'Replied', color: '#f2b233' }]} /></div>
+          <div className="mt-4"><Bars data={done.map((c) => ({ label: c.name.split(' ').slice(0, 2).join(' '), values: [c.stats.sent, c.stats.read, c.stats.replied] }))} series={[{ name: 'Sent', color: '#111111' }, { name: 'Read', color: '#2e86e8' }, { name: 'Replied', color: '#f2b233' }]} /></div>
         </Panel>
         <Panel className="p-5"><h2 className="text-lg font-bold">Team performance</h2>
           <div className="scroll-x mt-3"><table className="w-full min-w-[420px] text-left text-[15px]">

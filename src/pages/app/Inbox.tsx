@@ -8,6 +8,7 @@ import { aiRewrite, aiSuggestReply, createPaymentLink, mediaUrl, sendForm, sendI
 import { NewFollowup } from './Bookings'
 import type { Contact, Conversation, Message, Stage, Template } from '../../lib/types'
 import { Avatar, Badge, Button, Modal, Ticks, Toggle, useToast } from '../../components/ui'
+import { GuidePanel, GuideToggle } from '../../components/app/Guide'
 
 type Folder = 'all' | 'unread' | 'mine' | 'unassigned'
 const STAGES: Stage[] = ['new', 'contacted', 'qualified', 'won', 'lost']
@@ -33,14 +34,19 @@ export default function Inbox() {
   const counts = { open: convos.filter((c) => c.status === 'open').length, pending: convos.filter((c) => c.status === 'pending').length, resolved: convos.filter((c) => c.status === 'resolved').length }
 
   return (
-    <div className="grid h-[calc(100vh-56px-37px)] bg-white lg:h-[calc(100vh-37px)] lg:grid-cols-[320px_1fr] 2xl:grid-cols-[340px_1fr_320px]">
+    <div className="relative grid h-[calc(100vh-56px-37px)] bg-white lg:h-[calc(100vh-37px)] lg:grid-cols-[320px_1fr] 2xl:grid-cols-[340px_1fr_320px]">
+      <GuidePanel floating />
       {/* list */}
       <div className={clsx('flex min-h-0 flex-col border-r border-line', active && 'hidden lg:flex')}>
         <div className="space-y-3 border-b border-line p-4">
-          <div className="flex items-center justify-between"><h1 className="text-xl font-extrabold">Inbox</h1><span className="text-sm text-ink-3">{list.length} chats</span></div>
-          <div className="grid grid-cols-3 gap-1 rounded-full bg-mist p-1 text-sm">
+          <div className="flex items-center justify-between gap-2">
+            <h1 className="text-[34px] font-[820] uppercase leading-none [font-stretch:62%]">Inbox</h1>
+            <span className="ml-auto text-sm text-ink-3">{list.length} chats</span>
+            <GuideToggle compact />
+          </div>
+          <div className="grid grid-cols-3 gap-1 rounded-full bg-[#e6e6df] p-1 text-sm">
             {(['open', 'pending', 'resolved'] as const).map((s) => (
-              <button key={s} onClick={() => setStatus(s)} aria-pressed={status === s} className={clsx('rounded-full py-1.5 font-medium capitalize', status === s ? 'bg-white shadow-sm' : 'text-ink-2')}>{s} {counts[s]}</button>
+              <button key={s} onClick={() => setStatus(s)} aria-pressed={status === s} className={clsx('rounded-full py-1.5 font-semibold capitalize transition-colors duration-200', status === s ? 'bg-black text-white' : 'text-ink-2 hover:bg-white')}>{s} {counts[s]}</button>
             ))}
           </div>
           <label className="relative block">
@@ -50,7 +56,7 @@ export default function Inbox() {
           </label>
           <div className="no-scrollbar flex gap-1.5 overflow-x-auto">
             {([['all', 'All'], ['unread', 'Unread'], ['mine', 'Mine'], ['unassigned', 'Unassigned']] as [Folder, string][]).map(([f, l]) => (
-              <button key={f} onClick={() => setFolder(f)} aria-pressed={folder === f} className={clsx('shrink-0 rounded-full border px-3 py-1 text-sm font-medium', folder === f ? 'border-forest bg-forest text-white' : 'border-line text-ink-2')}>{l}</button>
+              <button key={f} onClick={() => setFolder(f)} aria-pressed={folder === f} className={clsx('shrink-0 rounded-full border px-3 py-1 text-sm font-medium', folder === f ? 'border-black bg-black text-white' : 'border-line text-ink-2 hover:border-black')}>{l}</button>
             ))}
           </div>
         </div>
@@ -155,7 +161,7 @@ function Thread({ convo, contact }: { convo: Conversation; contact?: Contact }) 
         </button>
         <button onClick={() => setInfo(true)} className="rounded-full p-2 text-ink-3 hover:bg-mist 2xl:hidden" aria-label="Contact details"><Info size={18} /></button>
         <button onClick={() => setFollowOpen(true)} className="rounded-full p-2 text-ink-3 hover:bg-mist" aria-label="Schedule a follow-up" title="Schedule a follow-up"><AlarmClock size={18} /></button>
-        <label className="flex items-center gap-2 text-sm text-ink-2" title="Let the chatbot and AI agent reply in this chat"><Bot size={16} />AI<Toggle label="Chatbot and AI agent on for this chat" checked={convo.bot_active} onChange={(v) => db.update('conversations', convo.id, { bot_active: v })} /></label>
+        <label className={clsx('flex items-center gap-2 rounded-full py-1 pl-2.5 pr-1 text-sm font-semibold transition-colors', convo.bot_active ? 'bg-lime text-black' : 'bg-mist text-ink-2')} title={convo.bot_active ? 'The AI agent is answering this chat. Switch off to reply yourself.' : 'You are replying. Switch on to let the AI agent answer this chat.'}><Bot size={16} />{convo.bot_active ? 'AI replying' : 'AI off'}<Toggle label="Chatbot and AI agent on for this chat" checked={convo.bot_active} onChange={(v) => db.update('conversations', convo.id, { bot_active: v })} /></label>
         <select aria-label="Assign to" value={convo.assignee_id ?? ''} onChange={(e) => { db.update('conversations', convo.id, { assignee_id: e.target.value || null }); toast(e.target.value ? `Assigned to ${team.find((t) => t.id === e.target.value)?.name}` : 'Unassigned') }} className="field w-auto py-1.5 text-sm">
           <option value="">Unassigned</option>
           {team.filter((t) => t.status === 'active').map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
@@ -198,7 +204,12 @@ function Thread({ convo, contact }: { convo: Conversation; contact?: Contact }) 
           </div>
         </>}
         {windowOpen ? (
-          <div className="mb-2 flex items-center gap-1.5 text-[13px] text-ink-3"><Clock size={13} />Reply window open for {hoursLeft} more hours. Free-form messages are allowed.</div>
+          <div className="mb-2 flex items-center gap-2.5 text-[13px] text-ink-2" title="WhatsApp lets you send any message for 24 hours after the customer’s last message. After that, only approved templates.">
+            <Clock size={14} className="shrink-0" />
+            <span className="shrink-0 font-semibold">Reply window: {hoursLeft}h left</span>
+            <span className="h-1.5 w-28 shrink-0 overflow-hidden rounded-full bg-[#e6e6df]" aria-hidden="true"><span className="block h-full rounded-full bg-black transition-[width] duration-700" style={{ width: `${Math.min(100, (hoursLeft / 24) * 100)}%` }} /></span>
+            <span className="hidden truncate text-ink-3 sm:inline">Any message is allowed until it closes.</span>
+          </div>
         ) : (
           <div className="mb-2 flex flex-wrap items-center gap-2 rounded-xl bg-[#fdf1d6] px-3 py-2 text-sm text-[#8a5a00]">
             <Clock size={15} />The 24-hour window has closed. Send an approved template to restart the chat.

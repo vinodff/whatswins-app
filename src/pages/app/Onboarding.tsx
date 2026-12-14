@@ -71,7 +71,7 @@ export default function Onboarding() {
     ['Log in to Facebook', 'Use the account that manages your business.'],
     ['Pick or create a business portfolio', 'This is where Meta keeps your WhatsApp account.'],
     [path === 'coexist' ? 'Scan the QR code with the WhatsApp Business app' : 'Add your number and verify it by OTP', path === 'coexist' ? 'Your last 6 months of chats and contacts can come across.' : 'The number must not be active on any WhatsApp app.'],
-    ['Add a payment method in Meta', 'Meta bills its message fees to this card. WhatsWins shows the costs at cost.'],
+    ['Add a payment method in Meta', 'Meta bills its message fees to this card. ConvoWins shows the costs at cost.'],
   ]
 
   return (
@@ -79,7 +79,7 @@ export default function Onboarding() {
       <PageHeader title="Connect your WhatsApp number" sub="This uses Meta’s official signup window. It takes about 10 minutes and needs a desktop browser." />
       {connected && <p className="mb-4 rounded-xl bg-bubble px-4 py-3 text-forest"><Check className="mr-1 inline" size={18} />A number is already connected. You can add another one below.</p>}
       <div className="grid gap-3 sm:grid-cols-2">
-        {([['coexist', Smartphone, 'Use my current number', 'Keep using the WhatsApp Business app on your phone. WhatsWins adds the team inbox and automation.'], ['new', Laptop, 'Use a new number', 'Best for high volume: up to 80 messages a second and every API feature.']] as const).map(([v, Icon, t, d]) => (
+        {([['coexist', Smartphone, 'Use my current number', 'Keep using the WhatsApp Business app on your phone. ConvoWins adds the team inbox and automation.'], ['new', Laptop, 'Use a new number', 'Best for high volume: up to 80 messages a second and every API feature.']] as const).map(([v, Icon, t, d]) => (
           <button key={v} onClick={() => setPath(v)} aria-pressed={path === v} className={clsx('rounded-2xl border-2 bg-white p-5 text-left', path === v ? 'border-forest' : 'border-line')}>
             <Icon className="text-leaf" /><div className="mt-2 text-lg font-bold">{t}</div><p className="mt-1 text-ink-2">{d}</p>
           </button>

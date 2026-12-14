@@ -1,296 +1,338 @@
 import clsx from 'clsx'
-import { Check, Minus, Plus } from 'lucide-react'
-import { useState } from 'react'
+import { ArrowLeft, ArrowRight, Check, MousePointer2 } from 'lucide-react'
+import { useEffect, useRef, useState, type ComponentType } from 'react'
 import { Link } from 'react-router-dom'
-import { FAQS, INDUSTRIES, MODULES, PLANS, TRIAL_DAYS } from '../../content'
-import { inr } from '../../lib/format'
-import { HeroDemo } from '../../components/marketing/HeroDemo'
-import { ModulePreview } from '../../components/marketing/ModulePreview'
-import { BroadcastFunnel, CartBack, FeeLedger, MondayAfter, MondayBefore, NightReply, TeamInbox } from '../../components/marketing/Outcomes'
+import { FAQS, PLANS, TRIAL_DAYS } from '../../content'
+import { CountUp } from '../../components/marketing/devices'
+import { useMagnet, useMedia, useReducedMotion, useTween, useVisible } from '../../components/marketing/motion'
+import { Faq, FinalBand, Marquee, Reveal, SplitTitle } from '../../components/marketing/kit'
+import { TryIt } from '../../components/marketing/TryIt'
+import { Bento } from '../../components/marketing/Bento'
+import { AgentStory, BookingStory, BroadcastStory, FollowupStory, HeroStory, InboxStory } from '../../components/marketing/stories'
 
-export function CtaButtons({ dark = true }: { dark?: boolean }) {
-  return (
-    <div className="flex flex-wrap gap-3">
-      <Link to="/signup" className={clsx('inline-flex h-12 items-center rounded-full px-6 font-semibold transition-colors', dark ? 'bg-bubble text-forest hover:bg-white' : 'bg-leaf text-white hover:bg-leaf-2')}>Start {TRIAL_DAYS}-day free trial</Link>
-      <Link to="/demo" className={clsx('inline-flex h-12 items-center rounded-full border px-6 font-semibold transition-colors', dark ? 'border-white/30 text-white hover:bg-white/10' : 'border-line text-ink hover:border-ink-3')}>Book a demo</Link>
-    </div>
-  )
-}
+interface Feature { key: string; name: string; title: string; body: string; result: string; device: 'phone' | 'laptop'; Story: ComponentType<{ active?: boolean }> }
 
-export function Faq({ items = FAQS }: { items?: [string, string][] }) {
-  const [open, setOpen] = useState<number | null>(0)
-  return (
-    <div className="divide-y divide-line border-y border-line">
-      {items.map(([q, a], i) => (
-        <div key={q}>
-          <button className="flex w-full items-center justify-between gap-4 py-5 text-left text-lg font-semibold" aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)}>
-            {q}{open === i ? <Minus size={20} className="shrink-0" /> : <Plus size={20} className="shrink-0" />}
-          </button>
-          {open === i && <p className="max-w-3xl pb-5 text-ink-2">{a}</p>}
-        </div>
-      ))}
-    </div>
-  )
-}
-
-const steps = [
-  ['Create your account', 'Sign up with your email. No card needed for the trial.'],
-  ['Connect your number', 'Log in to Facebook in our signup window and pick a new number or the one you already use.'],
-  ['Get templates approved', 'Write your first messages with our editor. Meta usually reviews them within a day.'],
-  ['Send and automate', 'Import contacts, launch a broadcast and switch on a welcome chatbot.'],
+const FEATURES: Feature[] = [
+  { key: 'agent', name: 'AI agent', title: 'Asked at 9 pm. Sold by 9:13.', device: 'phone', Story: AgentStory,
+    body: 'The AI agent reads your catalog and replies in the customer’s own words and language. It sends the photo and price, then a payment link the moment they want to buy.',
+    result: 'The sale closes inside the chat, at any hour.' },
+  { key: 'bookings', name: 'Bookings', title: 'Slots that fill themselves.', device: 'phone', Story: BookingStory,
+    body: 'Customers pick a free time without leaving WhatsApp. ConvoWins checks your working hours, blocks double bookings and sends the reminder the evening before.',
+    result: 'A full diary and fewer no-shows, with no calls.' },
+  { key: 'followups', name: 'Auto follow-ups', title: 'No cart left behind.', device: 'phone', Story: FollowupStory,
+    body: 'When someone stops at checkout, a reminder goes out at the right moment with their items and a one-tap way to pay. Sequences stop the moment they reply.',
+    result: 'Money you had already lost comes back.' },
+  { key: 'broadcasts', name: 'Broadcasts', title: 'One offer. Four thousand phones.', device: 'laptop', Story: BroadcastStory,
+    body: 'Send an approved message to the customers who matter, like repeat buyers, then watch delivered, read and clicked climb while orders arrive.',
+    result: 'A festival sale that pays for the year.' },
+  { key: 'inbox', name: 'Team inbox', title: 'One number. The whole team.', device: 'laptop', Story: InboxStory,
+    body: 'Every chat lands in one shared inbox and is assigned on its own. Private notes keep the team in step, so nobody waits and nobody replies twice.',
+    result: 'Zero unanswered chats at closing time.' },
 ]
 
-/* The headline is the life of a WhatsApp message, ending where a business wants it to end. */
-function TickMark({ double, read }: { double?: boolean; read?: boolean }) {
+const ease = (t: number) => 1 - Math.pow(1 - t, 3)
+const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v))
+
+export default function Home() {
   return (
-    <svg viewBox="0 0 18 12" className={clsx('h-[.34em] w-[.52em]', read && 'ladder-read')} aria-hidden="true">
-      <path d="M1 6.5l3.2 3.2L11 2.5" fill="none" stroke={read ? 'var(--color-tick-glow)' : '#8a968f'} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
-      {double && <path d="M7 9.2l.6.5L14.4 2.5" fill="none" stroke={read ? 'var(--color-tick-glow)' : '#8a968f'} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />}
-    </svg>
+    <>
+      <Hero />
+      <Marquee items={['Boutiques', 'Salons', 'Clinics', 'Coaching centres', 'Restaurants', 'Jewellers', 'Real estate', 'D2C brands', 'Kirana and retail']} />
+      <Features />
+      <TryIt />
+      <Bento />
+      <HowItWorks />
+      <Numbers />
+      <PricingTeaser />
+      <section id="faq" className="scroll-mt-20">
+        <div className="wrap grid gap-10 py-20 md:py-28 lg:grid-cols-[.8fr_1.2fr]">
+          <SplitTitle text="Good questions" className="mk-h2" />
+          <Reveal delay={100}><Faq items={FAQS.slice(0, 6)} /></Reveal>
+        </div>
+      </section>
+      <FinalBand />
+    </>
   )
 }
 
-function Ladder() {
-  const rows: [string, React.ReactNode][] = [
-    ['Sent.', <TickMark key="sent" />],
-    ['Read.', <TickMark key="read" double read />],
-    ['Replied.', <svg key="replied" viewBox="0 0 24 24" className="h-[.36em] w-[.36em]" aria-hidden="true"><path d="M4 5h16v10H9l-5 4z" fill="var(--color-bubble)" /></svg>],
-    ['Paid.', <span key="paid" className="ladder-coin grid h-[.44em] w-[.44em] place-items-center rounded-full bg-marigold text-forest"><span className="text-[.3em] font-black leading-none">₹</span></span>],
-  ]
+function Hero() {
+  const cta = useMagnet<HTMLAnchorElement>()
   return (
-    <h1 className="text-[clamp(56px,11.5vw,136px)] font-black leading-[.92] tracking-[-0.05em]">
-      {rows.map(([word, mark], i) => (
-        <span key={word} className="ladder-row flex items-center gap-[.14em]" style={{ animationDelay: `${i * 150}ms` }}>
-          <span className="flex w-[.6em] shrink-0 justify-center">{mark}</span>{word}
-        </span>
-      ))}
-      <span className="sr-only">WhatsApp chats that turn into paid orders.</span>
-    </h1>
-  )
-}
-
-function Outcome({ title, body, points, note, children }: { title: string; body: string; points: string[]; note: string; children: React.ReactNode }) {
-  return (
-    <div className="grid items-center gap-10 border-t border-white/10 py-16 lg:grid-cols-[1fr_1.05fr] lg:gap-20 lg:py-24">
-      <div>
-        <h3 className="max-w-[15ch] text-[clamp(34px,4.4vw,58px)] font-extrabold leading-[1] tracking-[-0.035em]">{title}</h3>
-        <p className="mt-5 max-w-[46ch] text-lg text-white/70">{body}</p>
-        <ul className="mt-7 flex flex-wrap gap-2">
-          {points.map((p) => <li key={p} className="flex items-center gap-1.5 rounded-full border border-white/15 px-3.5 py-1.5 text-[15px] text-white/85"><Check size={15} className="text-bubble" />{p}</li>)}
-        </ul>
+    <section className="relative overflow-hidden">
+      <div className="wrap grid items-center gap-14 pb-20 pt-10 md:pt-14 lg:grid-cols-[1.5fr_.5fr] lg:gap-4 lg:pb-24">
+        <div>
+          <p className="mk-label mk-load mb-7 flex items-center gap-2.5" style={{ animationDelay: '0ms' }}>
+            <span className="h-2.5 w-2.5 rounded-full bg-lime ring-2 ring-black" />WhatsApp sales assistant for Indian businesses
+          </p>
+          <h1 className="mk-display text-[clamp(54px,7.5vw,126px)]">
+            {['Your WhatsApp', 'sells while', 'you sleep.'].map((l, i) => (
+              <span key={l} className="block overflow-hidden pb-[.04em]"><span className="mk-line block" style={{ animationDelay: `${120 + i * 110}ms` }}>{l}</span></span>
+            ))}
+          </h1>
+          <p className="mk-lead mk-load mt-7" style={{ animationDelay: '520ms' }}>
+            ConvoWins answers every customer in seconds, sends the right product with a payment link and books appointments. You wake up to paid orders, not forty unread chats.
+          </p>
+          <div className="mk-load mt-9 flex flex-wrap gap-3" style={{ animationDelay: '640ms' }}>
+            <Link ref={cta} to="/signup" className="mk-btn">Start {TRIAL_DAYS}-day free trial</Link>
+            <a href="#try" className="mk-btn mk-btn-line">Try the AI agent</a>
+          </div>
+          <ul className="mk-load mt-9 flex flex-wrap gap-x-6 gap-y-2 text-[15px] font-medium" style={{ animationDelay: '760ms' }}>
+            {['Official Meta Cloud API', 'No card to start', 'Live in under 30 minutes'].map((t) => (
+              <li key={t} className="flex items-center gap-2"><span className="grid h-5 w-5 place-items-center rounded-full bg-black text-lime"><Check size={13} strokeWidth={3.5} /></span>{t}</li>
+            ))}
+          </ul>
+        </div>
+        <div className="relative mx-auto w-full max-w-[282px] sm:max-w-[300px]">
+          <div aria-hidden="true" className="mk-disc absolute left-1/2 top-[40%] -z-0 aspect-square w-[128%] rounded-full bg-lime sm:w-[156%]" />
+          <div className="mk-load relative" style={{ animationDelay: '300ms' }}><HeroStory /></div>
+        </div>
       </div>
-      <figure>
-        {children}
-        <figcaption className="mt-3 text-sm text-white/65">{note}</figcaption>
-      </figure>
+    </section>
+  )
+}
+
+function Features() {
+  const wide = useMedia('(min-width: 1024px) and (min-height: 640px)')
+  const reduced = useReducedMotion()
+  return (
+    <section id="features" className="scroll-mt-16 bg-white">
+      <div className="wrap pb-6 pt-20 md:pt-28">
+        <Reveal as="p" className="mk-label mb-5">What it does</Reveal>
+        <SplitTitle text="Five jobs done while you run the shop" className="mk-h2 max-w-[13ch]" />
+        <p className="mk-lead mt-6">Each story below is a real flow in ConvoWins. Use the bar under a phone to pause it or jump to any step.</p>
+      </div>
+      {wide && !reduced ? <Rail /> : <Stacked />}
+    </section>
+  )
+}
+
+function FeatureText({ f, i, large }: { f: Feature; i: number; large?: boolean }) {
+  return (
+    <div>
+      <p className="mk-label text-grey-2">{i + 1} of {FEATURES.length} <span className="mx-1.5 inline-block h-1.5 w-1.5 rounded-full bg-black align-middle" /> <span className="text-black">{f.name}</span></p>
+      <h3 className={clsx('mt-5 font-[820] uppercase leading-[.86] [font-stretch:62%]', large ? 'text-[clamp(52px,5.6vw,96px)]' : 'text-[clamp(44px,11vw,72px)]')}>{f.title}</h3>
+      <p className="mk-body mt-6 max-w-[30em] text-[18px]">{f.body}</p>
+      <p className="mt-7 inline-flex items-center gap-3 rounded-full bg-black py-2.5 pl-2.5 pr-5 text-[16px] font-semibold text-white">
+        <span className="grid h-7 w-7 place-items-center rounded-full bg-lime text-black"><Check size={16} strokeWidth={3} /></span>{f.result}
+      </p>
     </div>
   )
 }
 
-export default function Home() {
-  const [mod, setMod] = useState(MODULES[0].key)
-  const [ind, setInd] = useState(INDUSTRIES[0].key)
-  const m = MODULES.find((x) => x.key === mod)!
-  const i = INDUSTRIES.find((x) => x.key === ind)!
+const HOLD = 0.5
+
+/** Desktop: the section pins and the five stories glide past sideways as you scroll. */
+function Rail() {
+  const n = FEATURES.length
+  const sec = useRef<HTMLDivElement>(null)
+  const track = useRef<HTMLDivElement>(null)
+  const hint = useRef<HTMLDivElement>(null)
+  const bars = useRef<(HTMLElement | null)[]>([])
+  const [active, setActive] = useState(0)
+
+  useEffect(() => {
+    let raf = 0, x = -1, target = 0, p = 0, pt = 0
+    const measure = () => {
+      const el = sec.current
+      if (!el) return
+      const r = el.getBoundingClientRect()
+      const total = el.offsetHeight - (window.innerHeight - 64)
+      pt = clamp((64 - r.top) / total)
+      const s = pt * (n - 1)
+      const k = Math.min(n - 2, Math.floor(s))
+      const f = s - k
+      target = pt >= 1 ? n - 1 : k + (f <= HOLD ? 0 : ease((f - HOLD) / (1 - HOLD)))
+    }
+    const apply = () => {
+      if (track.current) track.current.style.transform = `translate3d(${-x * 100}%,0,0)`
+      bars.current.forEach((b, i) => b?.style.setProperty('--f', String(clamp(p * n - i))))
+      if (hint.current) hint.current.style.opacity = String(clamp(1 - p * 30))
+      setActive(Math.round(x))
+    }
+    const frame = () => {
+      x += (target - x) * 0.12
+      p += (pt - p) * 0.12
+      const done = Math.abs(target - x) < 0.0006 && Math.abs(pt - p) < 0.0006
+      if (done) { x = target; p = pt }
+      apply()
+      raf = done ? 0 : requestAnimationFrame(frame)
+    }
+    const onScroll = () => { measure(); if (!raf) raf = requestAnimationFrame(frame) }
+    measure(); x = target; p = pt; apply()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll)
+    return () => { window.removeEventListener('scroll', onScroll); window.removeEventListener('resize', onScroll); cancelAnimationFrame(raf) }
+  }, [n])
+
+  const go = (i: number) => {
+    const el = sec.current
+    if (!el || i < 0 || i >= n) return
+    const total = el.offsetHeight - (window.innerHeight - 64)
+    const top = el.getBoundingClientRect().top + window.scrollY - 64
+    window.scrollTo({ top: top + total * Math.min(1, (i + 0.2) / (n - 1)), behavior: 'smooth' })
+  }
 
   return (
-    <>
-      {/* hero */}
-      <section className="relative overflow-hidden bg-night text-white">
-        <div className="wrap relative pb-16 pt-12 md:pt-20">
-          <div className="relative z-10 grid items-end gap-10 lg:grid-cols-[1.15fr_1fr]">
-            <Ladder />
-            <div className="lg:pb-3">
-              <p className="max-w-[44ch] text-xl leading-relaxed text-white/80">WhatsWins turns WhatsApp chats into paid orders. One team inbox, broadcasts, chatbots, an AI agent and payment links, all on Meta’s official API.</p>
-              <div className="mt-7"><CtaButtons /></div>
-              <ul className="mt-7 grid gap-x-6 gap-y-2.5 text-[15px] text-white/75 sm:grid-cols-2">
-                {['Official Meta Cloud API', 'Keep your current number', 'Meta fees at cost, no markup', `${TRIAL_DAYS}-day free trial, no card`].map((t) => (
-                  <li key={t} className="flex items-center gap-2"><Check size={16} className="shrink-0 text-bubble" />{t}</li>
-                ))}
+    <div ref={sec} className="mk-rail" style={{ height: `${(n - 1) * 100 + 100}vh` }}>
+      <div className="mk-rail-stage">
+        <div className="wrap w-full pt-5">
+          <nav className="grid grid-cols-5 gap-4" aria-label="Features">
+            {FEATURES.map((f, i) => (
+              <button key={f.key} aria-current={active === i ? 'true' : undefined} onClick={() => go(i)} className="group py-1 text-left">
+                <span className="mk-tab-bar block"><i ref={(el) => { bars.current[i] = el }} /></span>
+                <span className={clsx('mt-3 block text-[15px] font-semibold transition-colors duration-300', active === i ? 'text-black' : 'text-grey group-hover:text-black')}>
+                  <span className="mk-label mr-2 text-[12px]">{i + 1} of {n}</span>{f.name}
+                </span>
+              </button>
+            ))}
+          </nav>
+        </div>
+        <div className="relative min-h-0 flex-1 overflow-hidden">
+          <div ref={track} className="mk-rail-track h-full">
+            {FEATURES.map((f, i) => (
+              <div key={f.key} className={clsx('mk-rail-panel', active === i && 'is-active')} inert={active !== i}>
+                <div className="wrap grid w-full items-center gap-10 lg:grid-cols-[1fr_1.05fr]">
+                  <div className="mk-panel-text"><FeatureText f={f} i={i} large /></div>
+                  <div className="flex justify-center">
+                    {f.device === 'phone'
+                      ? <div style={{ width: 'min(300px, calc((100vh - 300px) * .466))' }}><f.Story active={active === i} /></div>
+                      : <div className="w-full max-w-[720px]"><f.Story active={active === i} /></div>}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div ref={hint} className="pointer-events-none absolute bottom-5 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full bg-black px-4 py-2 text-[14px] font-semibold text-white" aria-hidden="true">
+            <MousePointer2 size={15} className="mk-nudge" /> Scroll to see the next one
+          </div>
+          <div className="absolute bottom-5 right-[max(5vw,16px)] flex gap-2">
+            <button type="button" onClick={() => go(active - 1)} disabled={active === 0} aria-label="Previous feature" className="mk-round"><ArrowLeft size={18} /></button>
+            <button type="button" onClick={() => go(active + 1)} disabled={active === n - 1} aria-label="Next feature" className="mk-round"><ArrowRight size={18} /></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** Phones and tablets: the stories stack; each plays when it scrolls into view. */
+function Stacked() {
+  return (
+    <div className="wrap pb-10">
+      {FEATURES.map((f, i) => (
+        <article key={f.key} className="grid items-center gap-10 border-t border-black/15 py-16 md:grid-cols-2 md:gap-12">
+          <Reveal><FeatureText f={f} i={i} /></Reveal>
+          <div className={clsx('mx-auto w-full', f.device === 'phone' ? 'max-w-[290px]' : 'max-w-[640px]')}><f.Story /></div>
+        </article>
+      ))}
+    </div>
+  )
+}
+
+const STEPS = [
+  ['Connect your number', 'Link your WhatsApp Business number through Meta’s official signup. You can keep using the app on your phone.'],
+  ['Add your catalog and answers', 'Upload products, prices, photos and the replies you give every day. The AI agent works from these.'],
+  ['Switch on what you need', 'Bookings, follow-ups, welcome messages and broadcasts. Each one is a switch, not a project.'],
+  ['Watch orders come in', 'Paid orders, bookings and recovered carts show up on one dashboard, with the chats behind them.'],
+]
+
+function HowItWorks() {
+  return (
+    <section id="how" className="scroll-mt-20">
+      <div className="wrap py-20 md:py-28">
+        <Reveal as="p" className="mk-label mb-5">How it works</Reveal>
+        <SplitTitle text="Live by this evening" className="mk-h2 max-w-[12ch]" />
+        <ol className="mt-14 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          {STEPS.map(([t, d], i) => (
+            <Reveal as="li" key={t} delay={i * 90} className="flex flex-col rounded-[28px] bg-white p-7 transition-transform duration-500 hover:-translate-y-1">
+              <span className="text-[96px] font-[820] leading-[.8] [font-stretch:62%]" aria-hidden="true">{i + 1}</span>
+              <h3 className="mt-10 text-[26px] font-[800] uppercase leading-[.95] [font-stretch:70%]"><span className="sr-only">Step {i + 1}: </span>{t}</h3>
+              <p className="mk-body mt-3 text-[16px]">{d}</p>
+            </Reveal>
+          ))}
+        </ol>
+      </div>
+    </section>
+  )
+}
+
+function Stat({ to, prefix = '', suffix = '', label, fixed }: { to: number; prefix?: string; suffix?: string; label: string; fixed?: string }) {
+  const [on, setOn] = useState(false)
+  const ref = useVisible<HTMLDivElement>((v) => { if (v) setOn(true) }, 0.4, true)
+  return (
+    <div ref={ref} className="border-t border-white/25 pt-6">
+      <div className="text-[clamp(84px,9vw,150px)] font-[820] uppercase leading-[.82] text-lime [font-stretch:62%]">
+        {fixed ?? <CountUp to={to} on={on} prefix={prefix} duration={1400} />}{suffix && <span className="text-[.42em]">{suffix}</span>}
+      </div>
+      <p className="mt-4 max-w-[16em] text-[17px] text-white/75">{label}</p>
+    </div>
+  )
+}
+
+function Numbers() {
+  return (
+    <section className="bg-black text-white">
+      <div className="wrap py-20 md:py-28">
+        <SplitTitle text="Numbers we can promise" className="mk-h2 max-w-[14ch]" />
+        <div className="mt-14 grid gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-4">
+          <Stat to={30} suffix=" min" label="or less to connect your number, start to finish" />
+          <Stat to={TRIAL_DAYS} suffix=" days" label="free, with every Growth feature switched on" />
+          <Stat to={0} fixed="₹0" label="markup on Meta’s message fees, billed at cost" />
+          <Stat to={24} suffix="×7" label="AI replies, Sundays and festival nights included" />
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function Price({ value }: { value: number }) {
+  const v = useTween(value)
+  return <>₹{Math.round(v).toLocaleString('en-IN')}</>
+}
+
+function PricingTeaser() {
+  const [yearly, setYearly] = useState(false)
+  return (
+    <section id="pricing" className="scroll-mt-20 bg-white">
+      <div className="wrap py-20 md:py-28">
+        <div className="flex flex-wrap items-end justify-between gap-6">
+          <div>
+            <Reveal as="p" className="mk-label mb-5">Pricing</Reveal>
+            <SplitTitle text="Plans that cost less than one lost order" className="mk-h2 max-w-[15ch]" />
+          </div>
+          <Reveal className="flex flex-wrap items-center gap-3">
+            <div className="relative grid grid-cols-2 rounded-full bg-paper p-1" role="group" aria-label="Billing">
+              <span aria-hidden="true" className="absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-full bg-black transition-transform duration-500 [transition-timing-function:var(--spring)]" style={{ transform: yearly ? 'translateX(100%)' : 'none' }} />
+              {[['Monthly', false], ['Yearly', true]].map(([l, y]) => (
+                <button key={String(l)} type="button" aria-pressed={yearly === y} onClick={() => setYearly(y as boolean)} className={clsx('relative z-10 rounded-full px-4 py-2.5 text-[15px] font-semibold transition-colors duration-300', yearly === y ? 'text-white' : 'text-black/75 hover:text-black')}>{l}</button>
+              ))}
+            </div>
+            <span className="rounded-full bg-lime px-3 py-1.5 text-[14px] font-semibold">Yearly: 2 months free</span>
+            <Link to="/pricing" className="mk-btn mk-btn-line mk-btn-sm">Compare every plan</Link>
+          </Reveal>
+        </div>
+        <div className="mt-14 grid gap-4 lg:grid-cols-3">
+          {PLANS.slice(0, 3).map((p, i) => (
+            <Reveal key={p.id} delay={i * 90} className={clsx('flex flex-col rounded-[30px] p-8', p.highlight ? 'bg-lime' : 'bg-paper')}>
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="text-[34px] font-[820] uppercase leading-none [font-stretch:66%]">{p.name}</h3>
+                {p.highlight && <span className="rounded-full bg-black px-3 py-1 text-[13px] font-semibold text-white">Most chosen</span>}
+              </div>
+              <p className="mt-3 min-h-[3em] text-[16px] text-black/75">{p.blurb}</p>
+              <p className="mt-6 flex items-baseline gap-1.5">
+                <span className="text-[72px] font-[820] leading-[.85] [font-stretch:62%] tabular-nums"><Price value={yearly ? p.yearly.INR! / 12 : p.monthly.INR!} /></span>
+                <span className="text-[15px] text-black/75">a month</span>
+              </p>
+              <p className="mt-1 text-[14px] text-black/75">{yearly ? `₹${p.yearly.INR!.toLocaleString('en-IN')} billed yearly` : 'Billed monthly'}. {p.seats}, plus GST.</p>
+              <ul className="mt-7 flex-1 space-y-2.5 text-[16px]">
+                {p.includes.slice(0, 6).map((t) => <li key={t} className="flex gap-2.5"><Check size={18} strokeWidth={2.75} className="mt-0.5 shrink-0" />{t}</li>)}
               </ul>
-            </div>
-          </div>
-          <div className="relative mt-16">
-            <div className="pointer-events-none absolute inset-x-[-10%] -top-32 h-[85%] bg-[radial-gradient(48%_48%_at_50%_52%,rgb(31_94_72/.7),transparent)]" aria-hidden="true" />
-            <div className="relative"><HeroDemo /></div>
-          </div>
-          <p className="mt-3 text-sm text-white/65">Sample conversation for a demo saree shop, played live.</p>
+              <Link to={`/signup?plan=${p.id}&billing=${yearly ? 'yearly' : 'monthly'}`} className={clsx('mk-btn mt-8 w-full', p.highlight ? 'mk-btn-dark' : 'mk-btn-line')}>Start free trial</Link>
+            </Reveal>
+          ))}
         </div>
-      </section>
-
-      {/* what you get */}
-      <section className="bg-night text-white">
-        <div className="wrap pb-8">
-          <h2 className="max-w-[18ch] pb-4 pt-6 text-[clamp(30px,3.6vw,44px)] font-extrabold tracking-[-0.03em] text-white/90">What changes the day you switch</h2>
-          <Outcome title="Every lead answered in seconds. Even at 2 a.m."
-            body="Your AI agent learns your FAQs, prices and policies, replies in the customer’s own language, and hands the chat to your team when a person should take over."
-            points={['Trained on your FAQs', 'Replies in Hindi, Telugu, Hinglish and more', 'Hands over to your team']}
-            note="Sample chat. The AI agent answered from the shop’s FAQs while the team was asleep."><NightReply /></Outcome>
-          <Outcome title="Abandoned carts come back as paid orders."
-            body="Connect Shopify or WooCommerce. When a shopper leaves at checkout, a reminder with their cart goes out on WhatsApp, and the paid order syncs back into WhatsWins."
-            points={['Shopify and WooCommerce', 'Payment links by Razorpay', 'Orders sync automatically']}
-            note="Sample reminder. Timing and wording are yours to set."><CartBack /></Outcome>
-          <Outcome title="One offer to 10,000 customers. See exactly who read it."
-            body="Send approved templates to any tag, list or Google Sheet. Delivery, reads, button taps and replies come back live, so you know which message worked."
-            points={['Official API, no risky bulk senders', 'Schedule for the best time', 'Live delivery and read reports']}
-            note="Sample broadcast report."><BroadcastFunnel /></Outcome>
-          <Outcome title="One number. Your whole team. Nobody replies twice."
-            body="Chats are assigned automatically and stay with one person. Internal notes, quick replies and AI drafts help everyone answer the same way."
-            points={['Assigned by workload', 'Notes your customer never sees', 'AI rewrite and translate']}
-            note="Sample inbox."><TeamInbox /></Outcome>
-          <Outcome title="Meta’s fees at cost. Not a paisa more."
-            body="Meta bills message fees straight to the card on your WhatsApp account. WhatsWins shows every one of them and adds nothing on top. Your plan price is all you pay us."
-            points={['Flat monthly plans', 'Every fee itemised', 'GST invoice for your plan']}
-            note="Sample month."><FeeLedger /></Outcome>
-        </div>
-      </section>
-
-      {/* monday morning */}
-      <section className="bg-night text-white">
-        <div className="wrap pb-20">
-          <div className="rounded-[32px] bg-night-2 p-6 ring-1 ring-white/10 sm:p-10 lg:p-14">
-            <h2 className="max-w-[20ch] text-[clamp(30px,3.8vw,48px)] font-extrabold leading-[1.02] tracking-[-0.035em]">Same Monday morning. Two very different phones.</h2>
-            <div className="mt-10 grid gap-8 md:grid-cols-2 md:gap-10">
-              <div>
-                <h3 className="mb-4 text-lg font-semibold text-white/75">Without WhatsWins</h3>
-                <MondayBefore />
-                <p className="mt-4 text-white/75">Your first hour goes on scrolling, replying “yes, available” and wondering who you missed.</p>
-              </div>
-              <div>
-                <h3 className="mb-4 text-lg font-semibold text-bubble">With WhatsWins</h3>
-                <MondayAfter />
-                <p className="mt-4 text-white/80">Your first hour goes on packing orders.</p>
-              </div>
-            </div>
-            <p className="mt-8 text-sm text-white/65">An example morning for a shop that gets about 60 chats overnight.</p>
-          </div>
-        </div>
-      </section>
-
-      {/* setup steps */}
-      <section className="border-b border-line">
-        <div className="wrap py-16">
-          <h2 className="max-w-xl text-[clamp(28px,3.4vw,40px)] font-extrabold">Live on the WhatsApp API in an afternoon</h2>
-          <ol className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {steps.map(([t, d], n) => (
-              <li key={t} className="border-t-2 border-forest pt-4">
-                <span className="text-[15px] font-bold text-leaf">Step {n + 1}</span>
-                <h3 className="mt-1 text-xl font-bold">{t}</h3>
-                <p className="mt-2 text-ink-2">{d}</p>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
-
-      {/* modules */}
-      <section className="bg-mist">
-        <div className="wrap py-16">
-          <h2 className="max-w-2xl text-[clamp(28px,3.4vw,40px)] font-extrabold">One workspace for selling, support and marketing on WhatsApp</h2>
-          <div className="mt-8 grid gap-6 lg:grid-cols-[300px_1fr]">
-            <div role="tablist" aria-label="Product modules" className="no-scrollbar flex gap-1 overflow-x-auto lg:flex-col">
-              {MODULES.map((x) => (
-                <button key={x.key} role="tab" aria-selected={mod === x.key} onClick={() => setMod(x.key)}
-                  className={clsx('shrink-0 rounded-xl px-4 py-3 text-left font-semibold transition-colors', mod === x.key ? 'bg-forest text-white' : 'text-ink-2 hover:bg-white')}>
-                  {x.name}
-                </button>
-              ))}
-            </div>
-            <div className="grid gap-6 rounded-3xl bg-bubble/60 p-5 md:grid-cols-[1fr_1.1fr] md:p-8">
-              <div>
-                <h3 className="text-2xl font-extrabold">{m.name}</h3>
-                <p className="mt-2 text-lg text-ink-2">{m.line}</p>
-                <ul className="mt-5 space-y-3">
-                  {m.points.map((p) => <li key={p} className="flex gap-2.5"><Check size={20} className="mt-0.5 shrink-0 text-leaf" />{p}</li>)}
-                </ul>
-                <Link to={`/features#${m.key}`} className="mt-6 inline-block font-semibold text-forest underline underline-offset-4">More about {m.name.toLowerCase()}</Link>
-              </div>
-              <div key={m.key} className="anim-rise self-center"><ModulePreview k={m.key} /></div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* industries */}
-      <section>
-        <div className="wrap py-16">
-          <h2 className="max-w-2xl text-[clamp(28px,3.4vw,40px)] font-extrabold">Made for how Indian businesses sell</h2>
-          <div className="no-scrollbar mt-6 flex gap-2 overflow-x-auto">
-            {INDUSTRIES.map((x) => (
-              <button key={x.key} onClick={() => setInd(x.key)} aria-pressed={ind === x.key}
-                className={clsx('shrink-0 rounded-full border px-4 py-2 font-medium', ind === x.key ? 'border-forest bg-forest text-white' : 'border-line hover:border-ink-3')}>{x.name}</button>
-            ))}
-          </div>
-          <div className="mt-6 grid gap-6 md:grid-cols-2">
-            <ul className="space-y-4 self-center">
-              {i.uses.map((u) => <li key={u} className="flex gap-3 text-xl font-semibold"><Check className="mt-1 shrink-0 text-leaf" />{u}</li>)}
-            </ul>
-            <div className="chat-wall flex flex-col gap-2 rounded-3xl p-6">
-              {i.sample.map((s, n) => (
-                <div key={n} className={clsx('max-w-[85%] rounded-2xl px-3.5 py-2.5 shadow-sm', s.from === 'biz' ? 'self-end rounded-tr-sm bg-bubble' : 'self-start rounded-tl-sm bg-white')}>{s.text}</div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* pricing teaser */}
-      <section className="bg-mist">
-        <div className="wrap py-16">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <h2 className="max-w-xl text-[clamp(28px,3.4vw,40px)] font-extrabold">Plans from {inr(PLANS[0].monthly.INR!)} a month</h2>
-            <Link to="/pricing" className="font-semibold text-forest underline underline-offset-4">Compare all plans and Meta fees</Link>
-          </div>
-          <div className="mt-8 grid gap-4 md:grid-cols-3">
-            {PLANS.slice(0, 3).map((p) => (
-              <div key={p.id} className={clsx('rounded-3xl p-6', p.highlight ? 'bg-forest text-white' : 'bg-white')}>
-                <div className="flex items-center justify-between"><h3 className="text-xl font-bold">{p.name}</h3>{p.highlight && <span className="rounded-full bg-bubble px-2.5 py-0.5 text-[13px] font-semibold text-forest">Most chosen</span>}</div>
-                <div className="mt-3 text-4xl font-extrabold tabular-nums">{inr(p.monthly.INR!)}<span className={clsx('text-base font-medium', p.highlight ? 'text-white/70' : 'text-ink-3')}> /month</span></div>
-                <p className={clsx('mt-2', p.highlight ? 'text-white/80' : 'text-ink-2')}>{p.seats}. {p.blurb}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* developers */}
-      <section className="bg-night text-white">
-        <div className="wrap grid gap-10 py-16 lg:grid-cols-2">
-          <div className="self-center">
-            <h2 className="text-[clamp(28px,3.4vw,40px)] font-extrabold">An API your developers will like</h2>
-            <p className="mt-3 text-lg text-white/75">Send messages from your app, sync contacts and get every delivery and reply as a webhook. One API key, clear errors, no Meta token juggling.</p>
-            <Link to="/developers" className="mt-6 inline-block font-semibold text-bubble underline underline-offset-4">Read the API reference</Link>
-          </div>
-          <pre tabIndex={0} className="overflow-x-auto rounded-2xl bg-white/5 p-5 text-[13.5px] leading-relaxed text-white/90"><code>{`curl https://api.whatswins.in/v1/messages \\
-  -H "Authorization: Bearer ww_live_..." \\
-  -H "Content-Type: application/json" \\
-  -d '{
-    "to": "+919000011203",
-    "template": "order_confirmation",
-    "variables": ["Sowmya", "#1046", "7,899"]
-  }'
-
-# webhook you receive when it is read
-{ "event": "message.status", "status": "read",
-  "message_id": "msg_8Yt2...", "to": "+919000011203" }`}</code></pre>
-        </div>
-      </section>
-
-      {/* faq */}
-      <section>
-        <div className="wrap grid gap-8 py-16 lg:grid-cols-[1fr_2fr]">
-          <h2 className="text-[clamp(28px,3.4vw,40px)] font-extrabold">Questions before you switch</h2>
-          <Faq items={FAQS.slice(0, 6)} />
-        </div>
-      </section>
-
-      {/* final */}
-      <section className="bg-night text-white">
-        <div className="wrap flex flex-wrap items-center justify-between gap-8 py-16">
-          <h2 className="max-w-xl text-[clamp(30px,4vw,48px)] font-extrabold">Your customers are already on WhatsApp. Answer every one of them.</h2>
-          <CtaButtons />
-        </div>
-      </section>
-    </>
+        <p className="mt-6 text-[15px] text-grey">Every plan has a {TRIAL_DAYS}-day free trial. Meta’s per-message fees are passed through at cost. Enterprise plans are on the <Link to="/pricing" className="font-semibold text-black underline underline-offset-4">pricing page</Link>.</p>
+      </div>
+    </section>
   )
 }

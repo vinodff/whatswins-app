@@ -281,7 +281,7 @@ export const demoIntegrations: Integration[] = [
   integ('indiamart', 'IndiaMART', 'marketplace', false, 'Pull buyer enquiries in and reply on WhatsApp in seconds.'),
   integ('tradeindia', 'TradeIndia', 'marketplace', false, 'Import TradeIndia leads with source tagging.'),
   integ('justdial', 'Justdial', 'marketplace', false, 'Route Justdial leads to the team inbox.'),
-  integ('zapier', 'Zapier', 'automation', false, 'Send leads in and messages out with the WhatsWins API.'),
+  integ('zapier', 'Zapier', 'automation', false, 'Send leads in and messages out with the ConvoWins API.'),
   integ('pabbly', 'Pabbly Connect', 'automation', false, 'Low-cost workflows between your apps.'),
   integ('meta_capi', 'Meta Conversions API', 'ads', false, 'Send purchase and lead events back to Meta to improve ad delivery.'),
   integ('instagram', 'Instagram', 'ads', true, 'Reply to Instagram DMs from the same inbox.'),

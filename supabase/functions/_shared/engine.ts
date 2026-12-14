@@ -1,4 +1,4 @@
-// The WhatsWins engine: sending, chatbot flows, inline automations, AI replies and media.
+// The ConvoWins engine: sending, chatbot flows, inline automations, AI replies and media.
 // Used by wa-webhook (incoming messages), wa-send (agents), cron-tick (scheduled work) and the public API.
 import { fill, graph, inBusinessHours, templateComponents, tokenFor, waId, type DB } from './meta.ts'
 import { aiProvider, cleanTurns, llm, type Turn } from './ai.ts'
@@ -65,7 +65,7 @@ export interface SendResult { wamid: string; messageId: string; body: string }
  * Free-form kinds need the 24-hour window to be open; templates work anytime.
  */
 const activeCache = new Map<string, { ok: boolean; at: number }>()
-export const INACTIVE = 'Your WhatsWins plan is not active. Your free trial has ended or a payment is due. Choose a plan in Settings to keep sending messages.'
+export const INACTIVE = 'Your ConvoWins plan is not active. Your free trial has ended or a payment is due. Choose a plan in Settings to keep sending messages.'
 /** True while the trial runs or the paid period has not lapsed. Cached for a minute. */
 export async function orgActive(db: DB, orgId: string): Promise<boolean> {
   const hit = activeCache.get(orgId)
@@ -491,7 +491,7 @@ async function saveFormResponse(db: DB, ev: Inbound) {
   await systemNote(db, ev.org.id, ev.convo.id, `Form submitted: ${form.name}`)
 }
 
-/** Meta Flow JSON for a WhatsWins form: one screen, one input per field. */
+/** Meta Flow JSON for a ConvoWins form: one screen, one input per field. */
 export function formToFlowJson(form: Row, version = Deno.env.get('META_FLOW_JSON_VERSION') ?? '7.3') {
   const children: Row[] = (form.fields as Row[]).map((f) => {
     const name = `f_${f.id}`

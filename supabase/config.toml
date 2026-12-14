@@ -1,4 +1,4 @@
-# Supabase CLI config for WhatsWins
+# Supabase CLI config for ConvoWins
 project_id = "whatswins"
 
 # One Edge Function serves every route (/functions/v1/whatswins/<route>).

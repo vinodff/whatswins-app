@@ -1,4 +1,4 @@
-// Publish a WhatsWins form as a WhatsApp Flow: { form_id }. Published Flows can't be edited, so each publish creates a new Flow.
+// Publish a ConvoWins form as a WhatsApp Flow: { form_id }. Published Flows can't be edited, so each publish creates a new Flow.
 import { admin, asUser, callerOrg, cors, graph, json, tokenFor } from '../_shared/meta.ts'
 import { accountFor, formToFlowJson } from '../_shared/engine.ts'
 

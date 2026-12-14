@@ -3,26 +3,27 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { TRIAL_DAYS } from '../../content'
 import { useAuth } from '../../lib/auth'
-import { Button, Logo } from '../../components/ui'
+import { Button } from '../../components/ui'
+import { MkLogo } from '../../components/marketing/kit'
 
 function Shell({ title, sub, children }: { title: string; sub: ReactNode; children: ReactNode }) {
   const { demo } = useAuth()
   return (
-    <div className="grid min-h-screen lg:grid-cols-[1fr_1.05fr]">
+    <div className="mk grid min-h-screen lg:grid-cols-[1fr_1.05fr]">
       <div className="flex flex-col px-[max(5vw,16px)] py-8">
-        <Link to="/" aria-label="WhatsWins home"><Logo /></Link>
+        <Link to="/" aria-label="ConvoWins home" className="self-start"><MkLogo /></Link>
         <div className="mx-auto my-auto w-full max-w-sm py-10">
-          <h1 className="text-[32px] font-extrabold">{title}</h1>
-          <p className="mt-2 text-ink-2">{sub}</p>
+          <h1 className="text-[56px] font-[820] uppercase leading-[.86] [font-stretch:62%]">{title}</h1>
+          <p className="mt-3 text-grey">{sub}</p>
           {demo && <p className="mt-4 rounded-xl bg-tick-soft px-3 py-2 text-sm text-[#1d5fae]">Demo mode: Supabase isn’t connected, so any email and password opens the sample workspace.</p>}
           <div className="mt-6">{children}</div>
         </div>
       </div>
-      <div className="hidden bg-forest p-12 text-white lg:flex lg:flex-col lg:justify-center">
-        <h2 className="max-w-md text-[40px] font-extrabold leading-[1.05]">Your {TRIAL_DAYS}-day trial includes everything in Growth.</h2>
-        <ul className="mt-8 space-y-4 text-lg">
+      <div className="hidden bg-black p-14 text-white lg:flex lg:flex-col lg:justify-center">
+        <h2 className="max-w-[11ch] text-[clamp(56px,5.6vw,92px)] font-[820] uppercase leading-[.86] [font-stretch:62%]">Your {TRIAL_DAYS}-day trial includes all of Growth.</h2>
+        <ul className="mt-10 space-y-4 text-lg">
           {['Connect your WhatsApp number in minutes', 'Shared inbox for up to 10 teammates', 'Unlimited chatbot flows and broadcasts', 'Shopify, Sheets and Razorpay integrations', 'No card needed to start'].map((t) => (
-            <li key={t} className="flex gap-3"><Check className="mt-1 shrink-0 text-bubble" />{t}</li>
+            <li key={t} className="flex gap-3"><span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-lime text-black"><Check size={16} strokeWidth={3} /></span>{t}</li>
           ))}
         </ul>
       </div>
@@ -63,7 +64,7 @@ export function Login() {
     finally { setBusy(false) }
   }
   return (
-    <Shell title="Log in" sub={<>New to WhatsWins? <Link to="/signup" className="font-semibold text-forest underline">Start a free trial</Link></>}>
+    <Shell title="Log in" sub={<>New to ConvoWins? <Link to="/signup" className="font-semibold text-forest underline">Start a free trial</Link></>}>
       <GoogleButton />
       <form onSubmit={submit} className="space-y-4">
         <label className="block"><span className="label">Email</span><input name="email" type="email" required autoComplete="email" className="field" /></label>

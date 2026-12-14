@@ -51,7 +51,7 @@ export default function Contacts() {
     const head = 'name,phone,email,stage,tags,source,opted_in'
     const body = list.map((r) => [r.name, r.phone, r.email ?? '', r.stage, r.tags.join(';'), r.source, r.opted_in ? 'yes' : 'no'].map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n')
     const url = URL.createObjectURL(new Blob([head + '\n' + body], { type: 'text/csv' }))
-    const a = document.createElement('a'); a.href = url; a.download = 'whatswins-contacts.csv'; a.click(); URL.revokeObjectURL(url)
+    const a = document.createElement('a'); a.href = url; a.download = 'convowins-contacts.csv'; a.click(); URL.revokeObjectURL(url)
   }
 
   return (

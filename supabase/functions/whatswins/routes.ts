@@ -1,4 +1,4 @@
-// Every WhatsWins endpoint behind one Edge Function: /functions/v1/whatswins/<route>.
+// Every ConvoWins endpoint behind one Edge Function: /functions/v1/whatswins/<route>.
 // Each handler checks its own caller (user login, API key, webhook signature or scheduler secret).
 import waWebhook from '../wa-webhook/handler.ts'
 import waSend from '../wa-send/handler.ts'

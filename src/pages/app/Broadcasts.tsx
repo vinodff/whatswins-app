@@ -124,7 +124,7 @@ function Wizard({ onClose }: { onClose: () => void }) {
         {step < 3 ? <Button disabled={!stepsOk[step]} onClick={() => setStep(step + 1)}>Continue</Button> : <Button disabled={!stepsOk[3]} onClick={create}>{when === 'now' ? `Send to ${num(audience)} contacts` : 'Schedule broadcast'}</Button>}
       </>}>
       <ol className="mb-5 flex flex-wrap gap-2 text-sm">
-        {titles.map((t, i) => <li key={t} className={clsx('rounded-full px-3 py-1 font-medium', i === step ? 'bg-forest text-white' : i < step ? 'bg-bubble text-forest' : 'bg-mist text-ink-3')}>{i + 1}. {t}</li>)}
+        {titles.map((t, i) => <li key={t} className={clsx('rounded-full px-3 py-1 font-medium', i === step ? 'bg-black text-white' : i < step ? 'bg-lime text-black' : 'bg-mist text-ink-3')}>{i + 1}. {t}</li>)}
       </ol>
       <div className="grid gap-6 md:grid-cols-[1.2fr_1fr]">
         <div className="space-y-4">

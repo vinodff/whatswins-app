@@ -1,4 +1,4 @@
-// Shared helpers for the WhatsWins Edge Functions.
+// Shared helpers for the ConvoWins Edge Functions.
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 
 export const GRAPH_VERSION = 'v27.0' // Meta's current Graph API version (Nov 2026). Bump yearly.

@@ -1,4 +1,4 @@
-// Server actions used by the dashboard. Each calls a WhatsWins Edge Function when Supabase is connected,
+// Server actions used by the dashboard. Each calls a ConvoWins Edge Function when Supabase is connected,
 // and simulates the result on the sample workspace in demo mode.
 import { db, demoRows, getCurrentOrg, invoke, uid } from './store'
 import { supabase } from './supabase'
@@ -124,7 +124,7 @@ export async function buyPlan(plan: string, billing: 'monthly' | 'yearly', who: 
   await loadCheckout()
   return new Promise((resolve, reject) => {
     const rz = new window.Razorpay!({
-      key: order.key_id, amount: order.amount, currency: 'INR', order_id: order.order_id, name: 'WhatsWins', description: `${plan} plan, ${billing}`,
+      key: order.key_id, amount: order.amount, currency: 'INR', order_id: order.order_id, name: 'ConvoWins', description: `${plan} plan, ${billing}`,
       prefill: { name: who.name, email: who.email }, theme: { color: '#0f3d2e' },
       handler: async (r: Record<string, string>) => {
         try { await invoke('billing', { action: 'verify', ...r }); resolve(true) } catch (e) { reject(e) }

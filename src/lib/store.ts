@@ -147,7 +147,7 @@ export function useTable<T extends TableName>(table: T, filter?: { column: keyof
 // ---------- domain actions ----------
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
-/** Call a WhatsWins Edge Function and turn its error body into a readable Error. */
+/** Call a ConvoWins Edge Function and turn its error body into a readable Error. */
 export async function invoke<T = any>(name: string, body: unknown): Promise<T> {
   const { data, error } = await supabase!.functions.invoke(`whatswins/${name}`, { body: body as Record<string, unknown> })
   if (error) {

@@ -1,4 +1,4 @@
-// End-to-end test of the WhatsWins backend against the local stack (Postgres + fake cloud + Deno functions).
+// End-to-end test of the ConvoWins backend against the local stack (Postgres + fake cloud + Deno functions).
 import crypto from 'node:crypto'
 import pg from 'pg'
 import { jwt } from './jwt.mjs'
@@ -286,7 +286,7 @@ await fn('integrations-connect', { action: 'connect', key: 'google_sheets', cred
 await text('919000011199', 'Need price', 'New Person')
 await tick()
 const hooks = (await calls()).filter((c) => c.svc === 'hook')
-const sigOk = hooks.every((h) => h.headers['x-whatswins-signature'] === 'sha256=' + sign(hook.secret, JSON.stringify(h.body)))
+const sigOk = hooks.every((h) => h.headers['x-convowins-signature'] === 'sha256=' + sign(hook.secret, JSON.stringify(h.body)))
 ok('subscribed events delivered to the customer webhook with a valid signature', hooks.some((h) => h.body.event === 'contact.created') && hooks.some((h) => h.body.event === 'message.received') && sigOk, `${hooks.length} hooks`)
 ok('new contacts synced to HubSpot', (await calls()).some((c) => c.svc === 'hubspot' && c.method === 'POST' && c.path === '/hubspot/crm/v3/objects/contacts' && c.body.properties.phone === '+919000011199'))
 ok('new contacts appended to Google Sheets', (await calls()).some((c) => c.svc === 'script' && c.body.row.phone === '+919000011199'))

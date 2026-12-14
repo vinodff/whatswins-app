@@ -119,10 +119,10 @@ export const INDUSTRIES: { key: string; name: string; uses: string[]; sample: { 
 ]
 
 export const FAQS: [string, string][] = [
-  ['What is the WhatsApp Business API?', 'It is the official way for businesses to message customers on WhatsApp at scale. Unlike the WhatsApp Business app, it supports many agents on one number, automation, broadcasts to opted-in contacts and integrations. WhatsWins connects to it through Meta’s Cloud API.'],
-  ['Can I keep my current WhatsApp number?', 'Yes. With Coexistence you can connect the number you already use in the WhatsApp Business app and keep using the app on your phone while WhatsWins handles automation and the team inbox. You can also register a fresh number.'],
-  ['How long does setup take?', 'Most businesses connect their number in under 30 minutes using Meta’s signup window inside WhatsWins. Display name approval and your first templates are usually reviewed by Meta within a day.'],
-  ['What do messages cost?', 'Your WhatsWins plan covers the software. Meta charges a separate fee per delivered template message depending on its category: marketing, utility or authentication. Free-form replies to customers are free for the first 1,000 each month per number. We pass Meta’s fees through at cost with no markup, so you see exactly what Meta charges.'],
+  ['What is the WhatsApp Business API?', 'It is the official way for businesses to message customers on WhatsApp at scale. Unlike the WhatsApp Business app, it supports many agents on one number, automation, broadcasts to opted-in contacts and integrations. ConvoWins connects to it through Meta’s Cloud API.'],
+  ['Can I keep my current WhatsApp number?', 'Yes. With Coexistence you can connect the number you already use in the WhatsApp Business app and keep using the app on your phone while ConvoWins handles automation and the team inbox. You can also register a fresh number.'],
+  ['How long does setup take?', 'Most businesses connect their number in under 30 minutes using Meta’s signup window inside ConvoWins. Display name approval and your first templates are usually reviewed by Meta within a day.'],
+  ['What do messages cost?', 'Your ConvoWins plan covers the software. Meta charges a separate fee per delivered template message depending on its category: marketing, utility or authentication. Free-form replies to customers are free for the first 1,000 each month per number. We pass Meta’s fees through at cost with no markup, so you see exactly what Meta charges.'],
   ['Do I need a website or a GST number?', 'No website is required. You need a Facebook Business portfolio and a phone number that can receive an OTP. Business verification with Meta, which can use your GST or other registration documents, unlocks higher messaging limits.'],
   ['Is there a limit on how many messages I can send?', 'Meta sets daily limits on how many unique customers you can start conversations with, starting at 250 a day and rising to 2K, 10K, 100K and unlimited as you verify your business and keep message quality high. Replies to customers who message you have no limit.'],
   ['Can I cancel anytime?', 'Monthly plans can be cancelled anytime and stop at the end of the billing month. Yearly plans are refundable within 14 days of purchase.'],
@@ -141,7 +141,7 @@ export const INTEGRATIONS: { name: string; category: string; text: string }[] = 
   { name: 'Justdial', category: 'Marketplaces', text: 'Route Justdial leads to the inbox.' },
   { name: 'Zapier', category: 'Automation', text: 'Connect thousands of apps.' },
   { name: 'Pabbly Connect', category: 'Automation', text: 'Low-cost app workflows.' },
-  { name: 'Make', category: 'Automation', text: 'Use the WhatsWins API and webhooks.' },
+  { name: 'Make', category: 'Automation', text: 'Use the ConvoWins API and webhooks.' },
   { name: 'Meta Conversions API', category: 'Ads', text: 'Send purchases and leads back to Meta.' },
   { name: 'Instagram', category: 'Channels', text: 'DMs in the same inbox.' },
   { name: 'Salesforce', category: 'CRM', text: 'Custom sync on Enterprise.' },

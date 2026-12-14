@@ -34,7 +34,7 @@ export async function dispatchEvent(db: DB, ev: Row) {
   for (const h of (hooks ?? []) as Row[]) {
     if (!h.events.includes(ev.event)) continue
     try {
-      const res = await fetch(h.url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-WhatsWins-Event': ev.event, 'X-WhatsWins-Signature': 'sha256=' + await hmacHex(h.secret, body) }, body, signal: AbortSignal.timeout(10_000) })
+      const res = await fetch(h.url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-ConvoWins-Event': ev.event, 'X-ConvoWins-Signature': 'sha256=' + await hmacHex(h.secret, body) }, body, signal: AbortSignal.timeout(10_000) })
       await db.from('webhook_endpoints').update({ last_status: res.status, last_error: res.ok ? null : `HTTP ${res.status}` }).eq('id', h.id)
       if (!res.ok) errors.push(`${h.url}: ${res.status}`)
     } catch (e) {

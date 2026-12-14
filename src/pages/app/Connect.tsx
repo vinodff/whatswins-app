@@ -47,7 +47,7 @@ const SETUP: Record<string, { fields: Field[]; steps: ReactNode }> = {
   },
   indiamart: {
     fields: [{ name: 'crm_key', label: 'IndiaMART CRM key', secret: true }],
-    steps: <>Generate the CRM key in IndiaMART Lead Manager under Import/Export Leads, Push API. WhatsWins pulls new enquiries every 10 minutes and runs your New lead welcome automation.</>,
+    steps: <>Generate the CRM key in IndiaMART Lead Manager under Import/Export Leads, Push API. ConvoWins pulls new enquiries every 10 minutes and runs your New lead welcome automation.</>,
   },
   meta_capi: {
     fields: [{ name: 'dataset_id', label: 'Dataset (pixel) ID', setting: true }, { name: 'token', label: 'Conversions API access token', secret: true }],
@@ -59,7 +59,7 @@ const SETUP: Record<string, { fields: Field[]; steps: ReactNode }> = {
   },
   justdial: { fields: [], steps: <>Connect to get a private lead URL. Paste it as the lead delivery URL in your Justdial account, or ask your Justdial manager to push leads to it.</> },
   tradeindia: { fields: [], steps: <>Connect to get a private lead URL and paste it into TradeIndia’s lead push settings.</> },
-  zapier: { fields: [], steps: <>Connect to get a lead URL for a “Webhooks by Zapier” action. To send messages from Zapier, create an API key under API and webhooks and use the WhatsWins API URL below.</> },
+  zapier: { fields: [], steps: <>Connect to get a lead URL for a “Webhooks by Zapier” action. To send messages from Zapier, create an API key under API and webhooks and use the ConvoWins API URL below.</> },
   pabbly: { fields: [], steps: <>Connect to get a lead URL for Pabbly Connect’s API module. Use an API key from API and webhooks to send messages.</> },
 }
 
@@ -127,7 +127,7 @@ function ConnectModal({ integ, onClose }: { integ: Integration; onClose: () => v
       <div className="space-y-4">
         {setup.steps && <div className="rounded-xl bg-mist px-4 py-3 text-[15px] text-ink-2">{setup.steps}</div>}
         {result?.webhook_url && <CopyField label="URL to paste in the other app" value={result.webhook_url} />}
-        {result?.api_url && <CopyField label="WhatsWins API URL" value={result.api_url} />}
+        {result?.api_url && <CopyField label="ConvoWins API URL" value={result.api_url} />}
         <form onSubmit={submit} className="grid gap-3 sm:grid-cols-2">
           {setup.fields.map((fl) => (
             <label key={fl.name} className={clsx(setup.fields.length === 1 && 'sm:col-span-2')}><span className="label">{fl.label}</span>
@@ -215,7 +215,7 @@ export function DevelopersSettings() {
             ))}
           </ul>
         )}
-        <p className="mt-4 text-sm text-ink-3">Each request carries <code>X-WhatsWins-Signature: sha256=…</code>, an HMAC-SHA256 of the raw body using the endpoint’s signing secret. Failed deliveries retry with growing gaps for about 24 hours.</p>
+        <p className="mt-4 text-sm text-ink-3">Each request carries <code>X-ConvoWins-Signature: sha256=…</code>, an HMAC-SHA256 of the raw body using the endpoint’s signing secret. Failed deliveries retry with growing gaps for about 24 hours.</p>
       </Panel>
       {hookOpen && (
         <Modal open onClose={() => setHookOpen(false)} title="Add webhook endpoint">

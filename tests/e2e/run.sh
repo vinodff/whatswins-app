@@ -1,5 +1,5 @@
 #!/bin/bash
-# End-to-end test of the WhatsWins backend: Postgres + a local stand-in for Supabase's APIs + fake Meta/Razorpay/Shopify/OpenAI.
+# End-to-end test of the ConvoWins backend: Postgres + a local stand-in for Supabase's APIs + fake Meta/Razorpay/Shopify/OpenAI.
 # Needs: a local Postgres 16 you can reach as the postgres user, Node 20+, Deno 2. Uses the database named in PGDATABASE (default ww); it is dropped and recreated.
 set -e
 cd "$(dirname "$0")"

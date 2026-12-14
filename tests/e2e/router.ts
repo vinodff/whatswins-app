@@ -1,4 +1,4 @@
-// Test-only: serves the whatswins Edge Function routes on port 54322.
+// Test-only: serves the ConvoWins Edge Function routes (function name: whatswins) on port 54322.
 const target = Deno.env.get('ROUTES_MODULE') ?? new URL('../../supabase/functions/whatswins/routes.ts', import.meta.url).href
 const { route } = await import(target)
 Deno.serve({ port: 54322 }, async (req) => {

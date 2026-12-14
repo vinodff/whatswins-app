@@ -1,27 +1,27 @@
 /*
   VOICE   plain-spoken, Indian SMB owner talking to customers on WhatsApp; confident, never salesy
-  IDEA    the double read-tick: a message that is read is a customer won. Ticks turn blue as deals close.
-  PICTURE a live conversation running through an automation and landing in the CRM as "Won"
-  COLOUR  white ground, deep forest field (#0f3d2e), bubble green support, read-tick blue as the one sharp accent
-  TYPE    Schibsted Grotesk only: 800 tight for titles, 400/500 for body and UI
+  COLOUR  one system for the site and the app: off-white paper, black, and one loud accent (lime #b8f000,
+          used as a fill, never as text on light grounds). Chat stays WhatsApp-like: bubble green, read-tick blue.
+  TYPE    Archivo variable: 62% width ALL CAPS for big titles, normal width for everything else
+  The old token names (forest, leaf, mist) are kept so every page picks up the new look at once.
 */
 @import "tailwindcss";
 
-@theme {
-  --font-sans: "Schibsted Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --color-forest: #0f3d2e;
-  --color-forest-2: #164c3a;
-  --color-forest-3: #1f5e48;
-  --color-leaf: #157a4a; /* 5.4:1 with white text */
-  --color-leaf-2: #10633c;
+@theme static {
+  --font-sans: "Archivo Variable", "Archivo", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-forest: #000000;
+  --color-forest-2: #1f1f1d;
+  --color-forest-3: #2e2e2b;
+  --color-leaf: #000000; /* primary buttons: black with white text */
+  --color-leaf-2: #2b2b28;
   --color-bubble: #d9fdd3;
   --color-tick: #1f6fcf; /* 5:1 with white */
   --color-tick-soft: #e3f0fd;
-  --color-ink: #0e1a15;
-  --color-ink-2: #3d4a44;
-  --color-ink-3: #5d6964; /* readable on white and mist */
-  --color-line: #e2e8e4;
-  --color-mist: #f3f6f4;
+  --color-ink: #0d0d0c;
+  --color-ink-2: #45453f;
+  --color-ink-3: #5f5f58; /* 5.6:1 on paper, 6.4:1 on white */
+  --color-line: #e2e2db;
+  --color-mist: #f1f1ec; /* = paper */
   --color-chat: #efeae2;
   --color-marigold: #f2b233;
   --color-rose: #c63b3b;
@@ -30,6 +30,12 @@
   --color-night-2: #0c2f24;
   --color-night-3: #133d30;
   --color-tick-glow: #63b3ff;
+  /* marketing site */
+  --color-paper: #f1f1ec;
+  --color-paper-2: #e6e6df;
+  --color-lime: #b8f000;
+  --color-grey: #55554f; /* 6.6:1 on paper */
+  --color-grey-2: #66665f; /* 5:1 on paper, small labels */
 }
 
 @layer base {
@@ -46,7 +52,7 @@
   }
   * { min-width: 0; }
   h1, h2, h3 { text-wrap: balance; line-height: 1.08; letter-spacing: -0.02em; }
-  :focus-visible { outline: 2px solid var(--color-tick); outline-offset: 2px; border-radius: 6px; }
+  :focus-visible { outline: 3px solid #000; outline-offset: 2px; border-radius: 8px; }
   input, select, textarea { font-size: 16px; }
   button { cursor: pointer; }
   button:disabled { cursor: not-allowed; }
@@ -55,14 +61,14 @@
 @layer components {
   .wrap { width: 100%; max-width: 1240px; margin-inline: auto; padding-inline: max(5vw, 16px); }
   .field {
-    width: 100%; border: 1px solid var(--color-line); background: #fff; border-radius: 10px;
+    width: 100%; border: 1px solid var(--color-line); background: #fff; border-radius: 12px;
     padding: 10px 12px; color: var(--color-ink); outline: none; transition: border-color .15s, box-shadow .15s;
   }
-  .field:focus { border-color: var(--color-leaf); box-shadow: 0 0 0 3px rgb(26 143 87 / .15); }
+  .field:focus { border-color: #000; box-shadow: 0 0 0 3px rgb(184 240 0 / .7); }
   .label { display: block; font-size: 14px; font-weight: 500; color: var(--color-ink-2); margin-bottom: 6px; }
   .chat-wall {
     background-color: var(--color-chat);
-    background-image: radial-gradient(rgb(15 61 46 / .06) 1px, transparent 1px);
+    background-image: radial-gradient(rgb(60 50 30 / .07) 1px, transparent 1px);
     background-size: 14px 14px;
   }
   .scroll-x { overflow-x: auto; }
@@ -72,7 +78,14 @@
 @keyframes rise { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
 @keyframes pop { 0% { transform: scale(.6); opacity: 0 } 60% { transform: scale(1.12) } 100% { transform: scale(1); opacity: 1 } }
 @keyframes pulse-ring { 0% { box-shadow: 0 0 0 0 rgb(46 134 232 / .45) } 100% { box-shadow: 0 0 0 12px rgb(46 134 232 / 0) } }
-.anim-rise { animation: rise .35s ease-out both; }
+.anim-rise { animation: rise .45s cubic-bezier(.2,.8,.2,1) both; }
+.anim-fade { animation: fade .25s ease-out both; }
+.anim-page { animation: rise .4s cubic-bezier(.2,.8,.2,1) both; }
+.anim-sheet { animation: sheet .5s cubic-bezier(.3,1.3,.5,1) both; }
+.anim-float { animation: float 4s ease-in-out infinite; }
+@keyframes fade { from { opacity: 0 } }
+@keyframes sheet { from { opacity: 0; transform: translateY(18px) scale(.97) } to { opacity: 1; transform: none } }
+@keyframes float { 50% { transform: translateY(-5px) rotate(-3deg) } }
 .anim-pop { animation: pop .4s ease-out both; }
 .anim-pulse { animation: pulse-ring 1.2s ease-out 2; }
 
@@ -82,6 +95,15 @@
 .ladder-row { animation: ladder .6s cubic-bezier(.2,.7,.2,1) both; }
 .ladder-read path { animation: tick-read .4s ease-out 1.05s both; }
 .ladder-coin { animation: pop .5s ease-out 1.25s both; }
+
+/* page guide */
+.ww-guide-wrap { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .55s cubic-bezier(.2,.8,.2,1); }
+.ww-guide-wrap.open { grid-template-rows: 1fr; }
+.ww-guide-wrap > div { min-height: 0; overflow: hidden; }
+.ww-step { opacity: 0; transform: translateY(12px); transition: opacity .45s ease-out, transform .6s cubic-bezier(.3,1.3,.5,1); }
+.ww-step.in { opacity: 1; transform: none; }
+.ww-step > span:first-child { background: var(--color-mist); transition: background-color .45s, transform .5s cubic-bezier(.3,1.5,.5,1); }
+.ww-step.on > span:first-child { background: var(--color-lime); transform: scale(1.1); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

@@ -21,7 +21,7 @@ export default async function handler(req: Request): Promise<Response> {
 
     const { data: existing } = await db.rpc('user_id_by_email', { p_email: email })
     if (existing) {
-      // already has a WhatsWins login: add them straight away
+      // already has a ConvoWins login: add them straight away
       await db.from('org_members').insert({ org_id: me.orgId, user_id: existing, role }).select()
       await db.from('team_members').update({ user_id: existing, status: 'active' }).eq('org_id', me.orgId).ilike('email', email)
       return json({ invited: true, existing: true })

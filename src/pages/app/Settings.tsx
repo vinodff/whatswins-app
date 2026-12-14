@@ -45,7 +45,7 @@ function NumberTab() {
             <div><dt className="text-sm text-ink-3">Display name</dt><dd className="mt-1 font-semibold capitalize">{a.verified_name_status}</dd></div>
             <div><dt className="text-sm text-ink-3">Phone number ID</dt><dd className="mt-1 font-mono text-sm">{a.phone_number_id}</dd></div>
           </dl>
-          <p className="mt-5 rounded-xl bg-mist px-4 py-3 text-[15px] text-ink-2">Keep quality high by messaging only people who opted in. WhatsWins stops marketing messages to anyone who replies STOP.</p>
+          <p className="mt-5 rounded-xl bg-mist px-4 py-3 text-[15px] text-ink-2">Keep quality high by messaging only people who opted in. ConvoWins stops marketing messages to anyone who replies STOP.</p>
         </Panel>
       ))}
       <Link to="/app/onboarding" className="inline-flex items-center gap-2 font-semibold text-forest underline"><Plus size={16} />Add another number</Link>
@@ -279,7 +279,7 @@ function BillingTab() {
       </Panel>
       <Panel className="p-6">
         <h2 className="text-lg font-bold">Meta fees this month</h2>
-        <p className="mt-1 text-ink-2">Meta bills these to the card on your WhatsApp account. WhatsWins adds nothing on top.</p>
+        <p className="mt-1 text-ink-2">Meta bills these to the card on your WhatsApp account. ConvoWins adds nothing on top.</p>
         <p className="mt-3 text-4xl font-extrabold tabular-nums">{inr(feeTotal(fees), { decimals: 2 })}</p>
         <dl className="mt-4 space-y-2 text-[15px]">
           {Object.entries(fees).map(([k, v]) => <div key={k} className="flex justify-between"><dt className="capitalize text-ink-2">{k}</dt><dd className="tabular-nums">{inr(Number(v), { decimals: 2 })}</dd></div>)}
