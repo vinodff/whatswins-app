@@ -61,12 +61,12 @@ function Hero() {
   const cta = useMagnet<HTMLAnchorElement>()
   return (
     <section className="relative overflow-hidden">
-      <div className="wrap grid items-center gap-14 pb-20 pt-10 md:pt-14 lg:grid-cols-[1.5fr_.5fr] lg:gap-4 lg:pb-24">
+      <div className="wrap grid items-center gap-14 pb-20 pt-10 md:pt-14 lg:grid-cols-[1.5fr_.5fr] lg:gap-4 lg:pb-16 lg:pt-8">
         <div>
           <p className="mk-label mk-load mb-7 flex items-center gap-2.5" style={{ animationDelay: '0ms' }}>
             <span className="h-2.5 w-2.5 rounded-full bg-lime ring-2 ring-black" />WhatsApp sales assistant for Indian businesses
           </p>
-          <h1 className="mk-display text-[clamp(54px,7.5vw,126px)]">
+          <h1 className="mk-display text-[clamp(54px,min(7.5vw,13.5vh),126px)]">
             {['Your WhatsApp', 'sells while', 'you sleep.'].map((l, i) => (
               <span key={l} className="block overflow-hidden pb-[.04em]"><span className="mk-line block" style={{ animationDelay: `${120 + i * 110}ms` }}>{l}</span></span>
             ))}
@@ -85,7 +85,7 @@ function Hero() {
             ))}
           </ul>
         </div>
-        <div className="relative mx-auto w-full max-w-[282px] sm:max-w-[300px]">
+        <div className="relative mx-auto w-full max-w-[282px] sm:max-w-[300px] lg:w-[min(300px,calc((100svh_-_210px)_*_.46))]">
           <div aria-hidden="true" className="mk-disc absolute left-1/2 top-[40%] -z-0 aspect-square w-[128%] rounded-full bg-lime sm:w-[156%]" />
           <div className="mk-load relative" style={{ animationDelay: '300ms' }}><HeroStory /></div>
           <p className="relative mt-1 text-center text-[13px] text-grey">Sample shop and sample data.</p>
