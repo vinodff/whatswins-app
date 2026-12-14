@@ -18,6 +18,8 @@
 .mk :focus-visible { outline: 3px solid #000; outline-offset: 3px; border-radius: 8px; }
 .mk .wrap { max-width: 1320px; }
 
+/* type and buttons live in the components layer, so a page's own size or width classes can adjust them */
+@layer components {
 /* type */
 .mk-display {
   font-stretch: 62%; font-weight: 820; text-transform: uppercase;
@@ -48,6 +50,7 @@
 .mk-btn-line { background: transparent; color: #000; box-shadow: inset 0 0 0 2px #000; }
 .mk-btn-line:hover { background: #000; color: #fff; }
 .mk-btn-sm { min-height: 44px; padding: 0 20px; font-size: 15px; }
+}
 
 /* form overrides so the shared app components match the site */
 .mk .bg-leaf { background-color: #000; }
