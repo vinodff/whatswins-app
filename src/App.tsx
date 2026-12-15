@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { PRELAUNCH } from './lib/launch'
-import { About, Contact, Delivery, Privacy, Refunds, Terms } from './pages/marketing/Policies'
+import { About, Contact, Delivery, Privacy, Refunds, Services, Terms } from './pages/marketing/Policies'
 import { BrowserRouter, HashRouter, MemoryRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useAuth } from './lib/auth'
 import { ToastProvider } from './components/ui'
@@ -55,6 +55,8 @@ export default function App() {
               <Route path="terms" element={<Terms />} />
               <Route path="refunds" element={<Refunds />} />
               <Route path="delivery" element={<Delivery />} />
+              <Route path="shipping" element={<Delivery />} />
+              <Route path="services" element={<Services />} />
             </Route>
             <Route path="login" element={<Login />} />
             <Route path="signup" element={<Signup />} />

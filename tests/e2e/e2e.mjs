@@ -346,7 +346,7 @@ ok('agents cannot invite others', (await fn('team-invite', { email: 'x@a.test' }
 await q(`update organizations set seats = 2 where id = $1`, [O])
 ok('seat limit enforced', (await fn('team-invite', { email: 'third@a.test' }, tA)).data.error?.includes('Upgrade'))
 const bo = await fn('billing', { action: 'create_order', plan: 'growth', billing: 'monthly' }, tA)
-ok('plan checkout order includes 18% GST', bo.data.amount === 353882 && bo.data.key_id === 'rzp_test_platform', JSON.stringify(bo.data))
+ok('plan checkout order charges the plan price with no GST added', bo.data.amount === 299900 && bo.data.gst === 0 && bo.data.key_id === 'rzp_test_platform', JSON.stringify(bo.data))
 ok('forged payment signature is refused', (await fn('billing', { action: 'verify', razorpay_order_id: bo.data.order_id, razorpay_payment_id: 'pay_1', razorpay_signature: 'x' }, tA)).status === 400)
 await fn('billing', { action: 'verify', razorpay_order_id: bo.data.order_id, razorpay_payment_id: 'pay_1', razorpay_signature: sign('platformsecret', `${bo.data.order_id}|pay_1`) }, tA)
 const orgPaid = await one(`select plan, seats, trial_ends_at, paid_until from organizations where id = $1`, [O])

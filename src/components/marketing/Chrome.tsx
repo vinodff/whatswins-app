@@ -3,7 +3,7 @@ import { ChevronDown, Menu, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { MODULES, INDUSTRIES } from '../../content'
-import { CONTACT, PRELAUNCH } from '../../lib/launch'
+import { CONTACT, LEGAL, PRELAUNCH } from '../../lib/launch'
 import { MkLogo, PRIMARY_CTA } from './kit'
 
 const navLink = ({ isActive }: { isActive: boolean }) =>
@@ -103,7 +103,7 @@ const footerCols: [string, [string, string][]][] = [
   ['Product', [['Team inbox', '/features#inbox'], ['Broadcasts', '/features#broadcasts'], ['Chatbot builder', '/features#chatbots'], ['CRM', '/features#crm'], ['WhatsApp Forms', '/features#forms'], ['Catalog and payments', '/features#commerce'], ['Pricing', '/pricing']]],
   ['Solutions', INDUSTRIES.map((i) => [i.name, `/solutions#${i.key}`] as [string, string])],
   ['Developers', [['API reference', '/developers'], ['Webhooks', '/developers#webhooks'], ['Integrations', '/integrations']]],
-  ['Company', [['About', '/about'], ['Contact us', '/contact'], ['Privacy policy', '/privacy'], ['Terms of service', '/terms'], ['Refunds and cancellation', '/refunds'], ['Digital delivery', '/delivery']]],
+  ['Company', [['About', '/about'], ['Products and services', '/services'], ['Contact us', '/contact'], ['Privacy policy', '/privacy'], ['Terms of service', '/terms'], ['Refunds and cancellation', '/refunds'], ['Shipping and delivery', '/delivery']]],
 ]
 
 export function Footer() {
@@ -113,8 +113,12 @@ export function Footer() {
         <div>
           <MkLogo light />
           <p className="mt-4 max-w-xs text-[15px] leading-relaxed">WhatsApp sales and support for Indian businesses, built on Meta’s official Cloud API.</p>
-          <p className="mt-4 max-w-xs text-[15px] leading-relaxed">ConvoWins is an independent software business based in India.</p>
-          <p className="mt-3 text-[15px]"><a href={`mailto:${CONTACT.email}`} className="text-white underline underline-offset-4 hover:text-lime">{CONTACT.email}</a></p>
+          <address className="mt-4 max-w-xs text-[15px] not-italic leading-relaxed">
+            <span className="block">ConvoWins is owned and operated by <span className="text-white">{LEGAL.name}</span>.</span>
+            <span className="mt-2 block">{LEGAL.address}</span>
+            <a href={`mailto:${CONTACT.email}`} className="mt-2 block text-white underline underline-offset-4 hover:text-lime">{CONTACT.email}</a>
+            <a href={`tel:${CONTACT.phone.replace(/\s/g, '')}`} className="mt-1 block text-white underline underline-offset-4 hover:text-lime">{CONTACT.phone}</a>
+          </address>
         </div>
         {footerCols.map(([title, links]) => (
           <div key={title}>
@@ -132,7 +136,7 @@ export function Footer() {
       </div>
       <div className="border-t border-white/15">
         <div className="wrap flex flex-wrap justify-between gap-3 py-5 text-sm text-white/65">
-          <p>© {new Date().getFullYear()} ConvoWins. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} ConvoWins, owned by {LEGAL.name}. All rights reserved.</p>
           <p className="max-w-xl">WhatsApp is a trademark of WhatsApp LLC. ConvoWins is an independent product and is not affiliated with or endorsed by Meta.</p>
         </div>
       </div>

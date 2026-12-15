@@ -333,7 +333,7 @@ function PricingTeaser() {
                 <span className="text-[72px] font-[820] leading-[.85] [font-stretch:62%] tabular-nums"><Price value={yearly ? p.yearly.INR! / 12 : p.monthly.INR!} /></span>
                 <span className="text-[15px] text-black/75">a month</span>
               </p>
-              <p className="mt-1 text-[14px] text-black/75">{yearly ? `₹${p.yearly.INR!.toLocaleString('en-IN')} billed yearly` : 'Billed monthly'}. {p.seats}, plus GST.</p>
+              <p className="mt-1 text-[14px] text-black/75">{yearly ? `₹${p.yearly.INR!.toLocaleString('en-IN')} billed yearly` : 'Billed monthly'}. {p.seats}.</p>
               <ul className="mt-7 flex-1 space-y-2.5 text-[16px]">
                 {p.includes.slice(0, 6).map((t) => <li key={t} className="flex gap-2.5"><Check size={18} strokeWidth={2.75} className="mt-0.5 shrink-0" />{t}</li>)}
               </ul>
@@ -341,7 +341,7 @@ function PricingTeaser() {
             </Reveal>
           ))}
         </div>
-        <p className="mt-6 text-[15px] text-grey">{PRELAUNCH ? 'Prices exclude GST.' : `Every plan has a ${TRIAL_DAYS}-day free trial.`} Meta’s per-message fees are passed through at cost. Enterprise plans are on the <Link to="/pricing" className="font-semibold text-black underline underline-offset-4">pricing page</Link>. See our <Link to="/refunds" className="font-semibold text-black underline underline-offset-4">refund and cancellation policy</Link> and <Link to="/delivery" className="font-semibold text-black underline underline-offset-4">digital delivery policy</Link>.</p>
+        <p className="mt-6 text-[15px] text-grey">{PRELAUNCH ? 'No GST is added to plan prices.' : `Every plan has a ${TRIAL_DAYS}-day free trial.`} Meta’s per-message fees are passed through at cost. Enterprise plans are on the <Link to="/pricing" className="font-semibold text-black underline underline-offset-4">pricing page</Link>. See our <Link to="/refunds" className="font-semibold text-black underline underline-offset-4">refund and cancellation policy</Link> and <Link to="/delivery" className="font-semibold text-black underline underline-offset-4">shipping and delivery policy</Link>. Every plan and price is listed under <Link to="/services" className="font-semibold text-black underline underline-offset-4">products and services</Link>.</p>
       </div>
     </section>
   )

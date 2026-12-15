@@ -270,12 +270,12 @@ function BillingTab() {
           {PLANS.slice(0, 3).map((p) => (
             <div key={p.id} className={clsx('flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3', org?.plan === p.id ? 'border-forest bg-bubble/40' : 'border-line')}>
               <span><b>{p.name}</b><span className="block text-sm text-ink-3">{p.seats}</span></span>
-              <span className="ml-auto font-semibold tabular-nums">{inr(billing === 'monthly' ? p.monthly.INR! : p.yearly.INR!)}<span className="text-sm font-normal text-ink-3">/{billing === 'monthly' ? 'mo' : 'yr'} + GST</span></span>
+              <span className="ml-auto font-semibold tabular-nums">{inr(billing === 'monthly' ? p.monthly.INR! : p.yearly.INR!)}<span className="text-sm font-normal text-ink-3">/{billing === 'monthly' ? 'mo' : 'yr'}</span></span>
               <Button size="sm" variant={org?.plan === p.id ? 'outline' : 'primary'} disabled={!!busy} onClick={() => buy(p.id)}>{busy === p.id ? 'Opening…' : org?.plan === p.id ? 'Renew' : 'Choose'}</Button>
             </div>
           ))}
         </div>
-        <p className="mt-3 text-sm text-ink-3">Payments are processed by Razorpay (UPI, cards, net banking). A GST invoice is emailed after payment.</p>
+        <p className="mt-3 text-sm text-ink-3">Payments are processed by Razorpay (UPI, cards, net banking). Prices are the full amounts; no GST is added.</p>
       </Panel>
       <Panel className="p-6">
         <h2 className="text-lg font-bold">Meta fees this month</h2>

@@ -9,3 +9,11 @@ export const PRELAUNCH_NOTE = 'Live WhatsApp onboarding is pending Meta approval
 export const CHECKOUT_NOTE = 'Paid plans will become available when checkout opens. You can explore the product in a free sample workspace today.'
 
 export const CONTACT = { email: 'support@convowins.live', phone: '+91 8019238515' }
+
+/** Business details as registered with the payment gateways (PayU, Razorpay). Keep them identical everywhere. */
+export const LEGAL = {
+  name: 'KONDETI VINODKUMAR',
+  brand: 'ConvoWins',
+  address: '1-264, Laku Peta, Sakhinetipalli Laku, Sakhinetipalli, VTC: Sakhinetipalle, District: East Godavari, State: Andhra Pradesh, PIN Code: 533251, India',
+  updated: '15 December 2026',
+}

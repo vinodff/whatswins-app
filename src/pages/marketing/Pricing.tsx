@@ -22,7 +22,7 @@ export default function Pricing() {
 
   return (
     <>
-      <PageHero label="Pricing" title="Simple plans. Meta fees at cost." sub={PRELAUNCH ? `${CHECKOUT_NOTE} Prices exclude 18% GST.` : `Every plan includes the official Cloud API setup and a ${TRIAL_DAYS}-day free trial. Prices exclude 18% GST.`}>
+      <PageHero label="Pricing" title="Simple plans. Meta fees at cost." sub={PRELAUNCH ? `${CHECKOUT_NOTE} Prices are in rupees with no GST added.` : `Every plan includes the official Cloud API setup and a ${TRIAL_DAYS}-day free trial. Prices are in rupees with no GST added.`}>
         <div className="mt-9 flex flex-wrap items-center gap-3">
           <div className="rounded-full bg-black/[.06] p-1">
             {(['monthly', 'yearly'] as Billing[]).map((b) => (
@@ -116,10 +116,10 @@ export default function Pricing() {
       <section>
         <div className="wrap grid gap-10 py-20 lg:grid-cols-[.8fr_1.2fr]">
           <Reveal as="h2" className="mk-h2">Pricing questions</Reveal>
-          <Faq items={[FAQS[3], FAQS[5], FAQS[6], ['Is GST charged?', 'Yes. Plan prices and Meta fees shown here exclude 18% GST, which appears on your invoice with our GSTIN so you can claim input credit.'], PRELAUNCH
-            ? ['Can I buy a plan now?', 'Not yet. Paid plans will become available when checkout opens. Until then you can explore the whole product in the free sample workspace. Our refund and cancellation policy and digital delivery policy are linked below.']
+          <Faq items={[FAQS[3], FAQS[5], FAQS[6], ['Is GST added to plan prices?', 'No. ConvoWins plan prices shown here are the full amounts you pay. Meta bills its per-message fees separately at its published rates, plus any tax Meta applies.'], PRELAUNCH
+            ? ['Can I buy a plan now?', 'Not yet. Paid plans will become available when checkout opens. Until then you can explore the whole product in the free sample workspace. Our refund and cancellation policy and shipping and delivery policy are linked below.']
             : ['What happens after the free trial?', 'Your workspace, contacts and flows stay as they are. Pick a plan to keep sending; nothing is deleted for 30 days if you decide to wait.']]} />
-          <p className="mt-6 text-[15px] text-grey lg:col-start-2">See our <Link to="/refunds" className="font-semibold text-black underline underline-offset-4">refund and cancellation policy</Link> and <Link to="/delivery" className="font-semibold text-black underline underline-offset-4">digital delivery policy</Link>.</p>
+          <p className="mt-6 text-[15px] text-grey lg:col-start-2">See our <Link to="/refunds" className="font-semibold text-black underline underline-offset-4">refund and cancellation policy</Link> and <Link to="/delivery" className="font-semibold text-black underline underline-offset-4">shipping and delivery policy</Link>. Every plan and price is also listed under <Link to="/services" className="font-semibold text-black underline underline-offset-4">products and services</Link>.</p>
         </div>
       </section>
 
@@ -172,7 +172,7 @@ function MetaCalculator({ cur, billing }: { cur: Currency; billing: Billing }) {
               ))}
               <div className="flex justify-between gap-3 border-t border-white/15 pt-3"><dt className="text-white/70">{p.name} plan ({billing})</dt><dd className="tabular-nums">{money(planMonthly, cur)}</dd></div>
             </dl>
-            <div className="mt-5 text-sm text-white/70">Estimated per month, before GST</div>
+            <div className="mt-5 text-sm text-white/70">Estimated per month</div>
             <div className="text-[clamp(56px,6vw,84px)] font-[820] leading-[.9] text-lime tabular-nums [font-stretch:62%]">{money(total, cur)}</div>
             <div className="mt-1 text-sm text-white/70">Meta fees {money(meta, cur)} are billed at cost.</div>
           </div>

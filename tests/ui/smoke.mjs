@@ -15,7 +15,7 @@ let pass = 0, fail = 0
 const failures = []
 const ok = (name, cond, extra = '') => { if (cond) { pass++; console.log('  ✓', name) } else { fail++; failures.push(`${name} ${extra}`); console.log('  ✗', name, extra) } }
 
-const marketing = ['/', '/pricing', '/features', '/solutions', '/integrations', '/developers', '/demo', '/about', '/contact', '/privacy', '/terms', '/refunds', '/delivery', '/login', '/signup']
+const marketing = ['/', '/pricing', '/features', '/solutions', '/integrations', '/developers', '/demo', '/about', '/contact', '/privacy', '/terms', '/refunds', '/delivery', '/shipping', '/services', '/login', '/signup']
 const app = ['/app', '/app/inbox', '/app/inbox/v1', '/app/contacts', '/app/broadcasts', '/app/templates', '/app/chatbots', '/app/forms', '/app/commerce', '/app/automations', '/app/bookings', '/app/analytics', '/app/integrations', '/app/developers', '/app/settings']
 
 const browser = await chromium.launch()

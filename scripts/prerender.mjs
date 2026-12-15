@@ -9,7 +9,7 @@ import { extname, join } from 'node:path'
 const out = process.argv[2] || 'dist'
 const { chromium } = await import(process.env.PLAYWRIGHT_PATH || 'playwright')
 const ROUTES = ['/', '/pricing', '/features', '/solutions', '/integrations', '/developers', '/about', '/contact',
-  '/privacy', '/terms', '/refunds', '/delivery', '/demo', '/login', '/signup']
+  '/privacy', '/terms', '/refunds', '/delivery', '/shipping', '/services', '/demo', '/login', '/signup']
 const TYPES = { '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png', '.json': 'application/json' }
 
 const shell = await readFile(join(out, 'index.html'), 'utf8')

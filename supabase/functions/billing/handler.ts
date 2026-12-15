@@ -3,13 +3,15 @@
 import { admin, callerOrg, cors, hmacHex, json, safeEqual, type DB } from '../_shared/meta.ts'
 import { razorpay } from '../_shared/integrations.ts'
 
-// Keep in step with src/content.ts (INR, before GST).
+// Keep in step with src/content.ts (INR). These are the full amounts charged.
 const PRICES: Record<string, { monthly: number; yearly: number; seats: number }> = {
   starter: { monthly: 1499, yearly: 14990, seats: 5 },
   growth: { monthly: 2999, yearly: 29990, seats: 10 },
   pro: { monthly: 5999, yearly: 59990, seats: 25 },
 }
-const GST = Math.max(0, Number(Deno.env.get('GST_PERCENT') ?? '18')) / 100  // set GST_PERCENT=0 if you are not GST-registered
+// ConvoWins is not GST-registered, so no GST is added. After GST registration, set the GST_PERCENT secret (e.g. 18)
+// and update the pricing copy and policies at the same time.
+const GST = Math.max(0, Number(Deno.env.get('GST_PERCENT') ?? '0')) / 100
 
 export async function activatePlan(db: DB, razorpayOrderId: string, paymentId: string) {
   const { data: p } = await db.from('payments').select('*').eq('razorpay_order_id', razorpayOrderId).maybeSingle()

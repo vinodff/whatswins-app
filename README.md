@@ -32,7 +32,7 @@ Everything below is built for real Supabase tables and Meta's Cloud API (Graph A
 | Catalog and orders | Products, orders, Razorpay payment links sent in chat, paid status from Razorpay's webhook, Shopify and WooCommerce orders, carts and products. |
 | Integrations | Shopify, WooCommerce, Razorpay, Google Sheets (Apps Script), HubSpot, Zoho CRM, IndiaMART (polled), Justdial and TradeIndia (lead URL), Zapier and Pabbly (lead URL and API), Meta Conversions API, Instagram DMs. Secrets live in Vault. |
 | API and webhooks | REST API with hashed keys and rate limits: messages, contacts, templates, campaigns and OTP send/verify. Signed outgoing webhooks with retries. |
-| Team and billing | Email invites with seat limits and roles, plan checkout with Razorpay (GST added at `GST_PERCENT`, default 18), Meta fee ledger from status webhooks, usage meters on the billing tab. |
+| Team and billing | Email invites with seat limits and roles, plan checkout with Razorpay (no GST added by default; set `GST_PERCENT` after GST registration), Meta fee ledger from status webhooks, usage meters on the billing tab. |
 | Plans and limits | Enforced in the database and the server: Starter 300 AI replies a month, 3 chatbot flows, 1 integration, no API or Instagram; Growth 2,000 AI replies, 3 integrations, Instagram; Pro 10,000 AI replies and everything else; Enterprise unlimited. When a trial ends or a paid plan lapses (3 days' grace), sending, broadcasts and automations pause until a plan is bought. |
 | Analytics | First reply time, resolved chats, broadcast funnel, revenue by week, team table and contact sources from live data. |
 
@@ -78,7 +78,7 @@ supabase secrets set OPENAI_API_KEY=...               # AI agent, reply drafts, 
 # Optional: OPENAI_MODEL (default gpt-6-luna), OPENAI_REASONING_EFFORT (default low).
 # GEMINI_API_KEY or ANTHROPIC_API_KEY also work; AI_PROVIDER=openai|gemini|anthropic picks one when several are set.
 supabase secrets set RAZORPAY_KEY_ID=... RAZORPAY_KEY_SECRET=... RAZORPAY_WEBHOOK_SECRET=...   # your own plan billing
-supabase secrets set GST_PERCENT=0   # only if you are not GST-registered; the default adds 18% GST to plan prices
+supabase secrets set GST_PERCENT=18  # only after GST registration; by default no GST is added to plan prices
 supabase functions deploy whatswins --no-verify-jwt
 ```
 
