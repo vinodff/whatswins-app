@@ -117,7 +117,16 @@ $$);
 
 ## Deploy the site
 
-On Vercel or Netlify, import the repo with build command `npm run build` and output folder `dist`. Then add the `VITE_*` environment variables. `vercel.json` already routes every path to the app.
+The website (www.convowins.live) is hosted on **Vercel**, project `convowins`, connected to this repo with Root Directory `deploy/vercel` and no build step. Every public page is pre-rendered HTML, which needs a headless browser, so the site is built here and the result is committed:
+
+```bash
+npm run build:vercel   # build + pre-render → deploy/vercel (with vercel.json)
+git add deploy/vercel && git commit -m "Update website" && git push
+```
+
+Vercel deploys automatically when `deploy/vercel` changes on `main` (pushes that don't touch it are skipped). `deploy/vercel/vercel.json` gives clean URLs (`/services` → `services.html`), loads the app shell for `/app/*` and `/forgot-password`, and redirects `convowins.live` to `www`.
+
+DNS is at Spaceship: `www` is a CNAME to Vercel. `convowins.live` uses Spaceship's URL redirect to `www`. Email MX and TXT records are Zoho's. `build:site` uses `--mode demo`, which blanks the Supabase keys, so the site stays in pre-launch mode (sample workspace, no real sign-up). At launch, build without `--mode demo` so the `VITE_SUPABASE_*` values from `.env.local` are used.
 
 ## Where to change things
 
