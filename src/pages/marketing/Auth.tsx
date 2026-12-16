@@ -25,7 +25,7 @@ function Shell({ title, sub, children }: { title: string; sub: ReactNode; childr
         <ul className="mt-10 space-y-4 text-lg">
           {(PRELAUNCH
             ? ['Team inbox, broadcasts and chatbots', 'AI agent, bookings and auto follow-ups', 'Contacts, catalog and analytics', 'A guide on every page', 'Changes stay in your browser']
-            : ['Connect your WhatsApp number in minutes', 'Shared inbox for up to 10 teammates', 'Unlimited chatbot flows and broadcasts', 'Shopify, Sheets and Razorpay integrations', 'No card needed to start']).map((t) => (
+            : [WHATSAPP_LIVE ? 'Connect your WhatsApp number in minutes' : 'Set up now; connect WhatsApp once Meta approves', 'Shared inbox for up to 10 teammates', 'Unlimited chatbot flows and broadcasts', 'Shopify, Sheets and Razorpay integrations', 'No card needed to start']).map((t) => (
             <li key={t} className="flex gap-3"><span className="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-lime text-black"><Check size={16} strokeWidth={3} /></span>{t}</li>
           ))}
         </ul>
