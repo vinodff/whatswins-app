@@ -256,7 +256,7 @@ function fakeGraph(req, res, url, body) {
   if (path === '/oauth/access_token') return send(res, 200, { access_token: 'BUSINESS_TOKEN_' + url.searchParams.get('code') })
   if (req.method === 'GET' && path === '/PNID_CHECK') {
     if (url.searchParams.get('fields') === 'health_status') {
-      return send(res, 200, { health_status: { can_send_message: 'BLOCKED', entities: [{ errors: [{ error_code: 133010 }] }] } })
+      return send(res, 200, { health_status: { can_send_message: 'BLOCKED', entities: [{ can_send_message: 'BLOCKED', errors: [{ error_code: 133010, error_description: 'Account not registered', possible_solution: 'Check setup. https://example.test/?access_token=CHECK_TOKEN' }] }] } })
     }
     return send(res, 200, { status: 'PENDING', platform_type: 'NOT_APPLICABLE', is_on_biz_app: false, code_verification_status: 'VERIFIED' })
   }

@@ -100,7 +100,7 @@ try {
         return respond(connected ? [{ ...account, id: 'inactive', status: 'disconnected', phone: 'Inactive' }, account] : [])
       case '/functions/v1/whatswins/wa-health':
         assert.equal(request.postDataJSON().account_id, account.id)
-        return respond({ status: 'CONNECTED', platform: 'CLOUD_API', phoneApp: true, messaging: 'AVAILABLE', codes: [], subscribed: true })
+        return respond({ status: 'CONNECTED', platform: 'CLOUD_API', phoneApp: true, messaging: 'LIMITED', codes: [141010], issues: [{ code: 141010, severity: 'LIMITED', description: 'Verification pending', suggestion: 'Check business settings.' }], subscribed: true })
       case '/functions/v1/whatswins/wa-onboard': {
         const signup = request.postDataJSON()
         assert.equal(signup.signup_event, 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING')
@@ -167,7 +167,8 @@ try {
   console.log('✓ Reload, stale signup links, failed reads and retries preserve the correct account state')
 
   await byRole('button', 'Check connection with Meta').click()
-  await page.getByText(/Meta status: CONNECTED.*Messaging: AVAILABLE.*Webhook subscription: Active/).waitFor()
+  await page.getByText(/Meta status: CONNECTED.*Messaging: LIMITED.*Webhook subscription: Active/).waitFor()
+  await page.getByText(/Verification pending.*Check business settings/).waitFor()
   await noPrompt()
   console.log('✓ Number health shows the response from Meta and preserves active setup')
 

@@ -102,6 +102,7 @@ const checkNumber = token => fn('wa-health', { account_id: checkAccount.id }, to
 ok('no cross-workspace phone health disclosure', (await checkNumber(tB)).status === 404)
 const health = await checkNumber(tA)
 ok('health reports the provider code and the matching app subscription', health.data.status === 'PENDING' && health.data.codes.includes(133010) && health.data.subscribed === true)
+ok('Meta health guidance excludes sensitive links', health.data.issues?.[0]?.description === 'Account not registered' && health.data.issues[0].suggestion === 'Check setup.' && !JSON.stringify(health.data).includes('CHECK_TOKEN'))
 const afterHealth = await one('select status, coexistence from wa_accounts where id = $1', [checkAccount.id])
 ok('a pending number cannot be used as a sender and keeps the phone app preference', afterHealth.status === 'pending' && afterHealth.coexistence)
 ok('checking registration never initiates setup or delivery', (await metaCalls(c => c.path.includes('_CHECK') && c.method !== 'GET')).length === 0)

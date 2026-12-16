@@ -47,6 +47,7 @@ type MetaHealth = {
   verification?: string
   messaging?: string
   codes: number[]
+  issues?: { code: number; severity?: string; description: string; suggestion: string }[]
   subscribed: boolean | null
 }
 
@@ -108,6 +109,11 @@ function HealthResult({ result }: { result: MetaHealth | string }) {
   return <div role="status" className="space-y-1 text-sm text-ink-2">
     <p>{details.filter(Boolean).join(' · ')}</p>
     {result.codes.length > 0 && <p>Meta error codes: {result.codes.join(', ')}</p>}
+    {result.issues?.map((issue, i) => (
+      <p key={`${issue.code}-${i}`} className="break-words pt-1">
+        <strong>{issue.code}{issue.severity ? ` · ${issue.severity}` : ''}</strong> {issue.description} {issue.suggestion}
+      </p>
+    ))}
     {result.codes.includes(131031) && <p>Business account locked. Check Meta Business Support Home for review options.</p>}
     {result.codes.includes(133010) && <p>Meta has not registered the number for messaging.</p>}
   </div>

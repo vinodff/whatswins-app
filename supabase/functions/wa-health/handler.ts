@@ -2,7 +2,8 @@
 import { admin, callerOrg, cors, graph, json, MetaError, tokenFor } from '../_shared/meta.ts'
 
 type Phone = { status?: string; platform_type?: string; is_on_biz_app?: boolean; code_verification_status?: string }
-type Health = { can_send_message?: string; entities?: { errors?: { error_code?: number; code?: number }[] }[] }
+type Issue = { error_code?: number; code?: number; error_description?: string; possible_solution?: string }
+type Health = { can_send_message?: string; entities?: { entity_type?: string; can_send_message?: string; errors?: Issue[] }[] }
 type Apps = { data?: { whatsapp_business_api_data?: { id?: string } }[]; paging?: { next?: string } }
 
 export default async function handler(req: Request): Promise<Response> {
@@ -45,10 +46,17 @@ export default async function handler(req: Request): Promise<Response> {
     const appId = Deno.env.get('META_APP_ID')
     const found = appId && apps?.data?.some(a => a.whatsapp_business_api_data?.id === appId)
     const subscribed = found ? true : appId && apps?.data && !apps.paging?.next ? false : null
+    const issues = []
     for (const entity of check?.entities ?? []) {
       for (const item of entity.errors ?? []) {
         const code = Number(item.error_code ?? item.code)
-        if (Number.isInteger(code)) providerCodes.add(code)
+        if (!Number.isInteger(code)) continue
+        providerCodes.add(code)
+        // Only forward the provider's human-readable health guidance. No raw responses or IDs.
+        const safeText = (value: unknown) => typeof value === 'string'
+          ? value.replaceAll(token, '[redacted]').replace(/https?:\/\/\S+/g, '').trim().slice(0, 450) : ''
+        const description = safeText(item.error_description)
+        if (description) issues.push({ code, severity: entity.can_send_message, description, suggestion: safeText(item.possible_solution) })
       }
     }
     const codes = [...providerCodes]
@@ -65,7 +73,7 @@ export default async function handler(req: Request): Promise<Response> {
       if (saved.error) return json({ error: 'The account changed. Refresh Settings and check again.' }, 409)
     }
     return json({ status: phone.status, platform: phone.platform_type, phoneApp: phone.is_on_biz_app,
-      verification: phone.code_verification_status, messaging: check?.can_send_message, codes, subscribed })
+      verification: phone.code_verification_status, messaging: check?.can_send_message, codes, issues, subscribed })
   } catch (e) {
     if (e instanceof MetaError && e.code === 131031) return json({ error: 'Meta reports Business Account locked (131031). Check Meta Business Support Home.' }, 409)
     if (e instanceof MetaError && e.code === 133010) return json({ error: 'Meta reports the number is not registered (133010). Finish setup in WhatsApp Business.' }, 409)
