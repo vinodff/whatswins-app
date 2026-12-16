@@ -1,5 +1,6 @@
 // Shared pieces for the marketing pages: logo, buttons, reveal-on-scroll, page heroes and the FAQ list.
 import clsx from 'clsx'
+import { BrandMark } from '../BrandMark'
 import { Plus } from 'lucide-react'
 import { Fragment, useEffect, useId, useState, type CSSProperties, type ElementType, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
@@ -10,11 +11,7 @@ import { useVisible } from './motion'
 export function MkLogo({ light = false, className }: { light?: boolean; className?: string }) {
   return (
     <span className={clsx('inline-flex items-center gap-2 text-[21px] font-[820] uppercase tracking-[.01em] [font-stretch:72%]', light ? 'text-white' : 'text-black', className)}>
-      <svg width="30" height="30" viewBox="0 0 64 64" aria-hidden="true">
-        <rect width="64" height="64" rx="18" fill={light ? '#b8f000' : '#000'} />
-        <path d="M14 34l8 8 14-16" fill="none" stroke={light ? '#000' : '#b8f000'} strokeWidth="6.5" strokeLinecap="round" strokeLinejoin="round" />
-        <path d="M30 42l20-22" fill="none" stroke={light ? '#000' : '#fff'} strokeWidth="6.5" strokeLinecap="round" />
-      </svg>
+      <BrandMark size={30} light={light} />
       ConvoWins
     </span>
   )

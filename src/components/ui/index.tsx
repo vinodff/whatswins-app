@@ -1,4 +1,5 @@
 import clsx from 'clsx'
+import { BrandMark } from '../BrandMark'
 import { X } from 'lucide-react'
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import type { MsgStatus } from '../../lib/types'
@@ -43,11 +44,7 @@ export function Badge({ tone = 'grey', children, className }: { tone?: keyof typ
 export function Logo({ light = false, className }: { light?: boolean; className?: string }) {
   return (
     <span className={clsx('inline-flex items-center gap-2 text-[21px] font-[820] uppercase tracking-[.01em] [font-stretch:72%]', light ? 'text-white' : 'text-black', className)}>
-      <svg width="28" height="28" viewBox="0 0 64 64" aria-hidden="true">
-        <rect width="64" height="64" rx="18" fill={light ? '#b8f000' : '#000'} />
-        <path d="M14 34l8 8 14-16" fill="none" stroke={light ? '#000' : '#b8f000'} strokeWidth="6.5" strokeLinecap="round" strokeLinejoin="round" />
-        <path d="M30 42l20-22" fill="none" stroke={light ? '#000' : '#fff'} strokeWidth="6.5" strokeLinecap="round" />
-      </svg>
+      <BrandMark size={28} light={light} />
       ConvoWins
     </span>
   )
