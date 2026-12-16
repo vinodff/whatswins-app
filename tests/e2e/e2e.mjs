@@ -50,6 +50,20 @@ ok('owner A creates an organization through RLS', orgA?.name === 'Chandni Sarees
 const O = orgA.id
 await q(`update organizations set business_hours = '{"start":"00:00","end":"23:59","days":[0,1,2,3,4,5,6],"timezone":"Asia/Kolkata"}' where id = $1`, [O])
 const acct = (await rest('wa_accounts', { body: { org_id: O, display_name: 'Chandni Sarees', phone: '+91 90000 10000', waba_id: 'WABA_A', phone_number_id: 'PNID_A' }, token: SERVICE, headers: { prefer: 'return=representation' } })).data[0]
+for (const table of ['team_members', 'wa_accounts']) {
+  const grants = await one(`select
+    has_table_privilege('authenticated', $1::text, 'SELECT') as readable,
+    has_table_privilege('authenticated', $1::text, 'INSERT, UPDATE, DELETE') as member_writes,
+    has_table_privilege('anon', $1::text, 'INSERT, UPDATE, DELETE') as public_writes,
+    not exists (select 1 from pg_policies where schemaname = 'public' and tablename = $2 and cmd <> 'SELECT') as read_only_policies`,
+    [`public.${table}`, table])
+  ok(`${table} requires server-managed changes`,
+    grants.readable && !grants.member_writes && !grants.public_writes && grants.read_only_policies)
+  const read = (token) => rest(`${table}?select=id&org_id=eq.${O}`, { method: 'GET', token })
+  const [member, other] = await Promise.all([read(tA), read(tB)])
+  ok(`${table} can only be read in the member's workspace`,
+    member.status === 200 && member.data.length > 0 && other.status === 200 && other.data.length === 0)
+}
 await rest('rpc/store_wa_token', { body: { p_account: acct.id, p_token: 'TOKEN_A' }, token: SERVICE })
 ok('Meta token stored in Vault and readable only by the service role', (await rest('rpc/wa_token', { body: { p_account: acct.id }, token: SERVICE })).data === 'TOKEN_A' && (await rest('rpc/wa_token', { body: { p_account: acct.id }, token: tA })).status >= 400)
 const tpl = async (name, category, body, extra = {}) => (await one(`insert into templates (org_id, name, category, body, status, buttons, footer) values ($1,$2,$3,$4,'approved',$5,$6) returning id`, [O, name, category, body, JSON.stringify(extra.buttons ?? []), extra.footer ?? null])).id

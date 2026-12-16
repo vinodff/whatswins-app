@@ -8,7 +8,8 @@ export PGHOST=${PGHOST:-/tmp} PGPORT=${PGPORT:-5499} PGUSER=${PGUSER:-postgres} 
 psql -d postgres -q -c "drop database if exists $PGDATABASE" -c "create database $PGDATABASE"
 psql -q -v ON_ERROR_STOP=1 -f supabase-stubs.sql
 for f in ../../supabase/migrations/*.sql; do psql -q -v ON_ERROR_STOP=1 -f "$f"; done
-psql -q -c "grant all on all tables in schema public to anon, authenticated, service_role; grant all on all sequences in schema public to authenticated, service_role; grant usage on schema private to service_role; grant all on all tables in schema private to service_role;"
+# Public default privileges are set in supabase-stubs.sql. Preserve explicit migration revokes.
+psql -q -v ON_ERROR_STOP=1 -c "grant usage on schema private to service_role; grant all on all tables in schema private to service_role;"
 ANON=$(node -e "import('./jwt.mjs').then(m=>console.log(m.jwt({role:'anon'})))")
 SERVICE=$(node -e "import('./jwt.mjs').then(m=>console.log(m.jwt({role:'service_role'})))")
 node fake.mjs > fake.log 2>&1 & FAKE=$!

@@ -28,3 +28,4 @@ dist-preview
 tests/e2e/node_modules
 dist-demo
 dist-site
+supabase/.temp/
