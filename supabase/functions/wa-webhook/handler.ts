@@ -22,6 +22,9 @@ export async function processPayload(payload: Row) {
             }
           }
         } else if (change.field === 'messages' || change.field === 'smb_message_echoes') await messages(db, v, change.field === 'smb_message_echoes')
+        else if (change.field === 'history') await history(db, v)
+        else if (change.field === 'smb_app_state_sync') await contactSync(db, v)
+        else if (change.field === 'account_update') await accountUpdate(db, entry.id, v)
       } catch (e) { console.error('webhook change failed', change.field, e) }
     }
   }
@@ -47,10 +50,7 @@ async function messages(db: DB, v: Row, echo: boolean) {
 
     const it = m.interactive ?? {}
     const nfm = it.type === 'nfm_reply' ? (() => { try { const r = JSON.parse(it.nfm_reply.response_json); return { token: String(r.flow_token ?? ''), response: r } } catch { return null } })() : null
-    const text = m.text?.body ?? it.button_reply?.title ?? it.list_reply?.title ?? m.button?.text ?? m.image?.caption ?? m.document?.caption
-      ?? (nfm ? 'Form submitted' : m.type === 'image' ? '[Image]' : m.type === 'document' ? `[${m.document?.filename ?? 'Document'}]` : m.type === 'audio' ? '[Voice note]' : m.type === 'video' ? '[Video]' : m.type === 'location' ? `[Location ${m.location?.latitude},${m.location?.longitude}]` : m.type === 'reaction' ? `Reacted ${m.reaction?.emoji ?? ''}` : `[${m.type}]`)
-    const at = new Date(Number(m.timestamp ?? Date.now() / 1000) * 1000).toISOString()
-    const type = ['interactive', 'button'].includes(m.type) ? 'interactive' : ['text', 'image', 'document', 'audio', 'video'].includes(m.type) ? m.type : 'text'
+    const { text, type, at } = describe(m, nfm ? 'Form submitted' : null)
 
     const { data: inserted, error: dup } = await db.from('messages').insert({
       org_id: acct.org_id, conversation_id: convo.id, direction: echo ? 'out' : 'in', type, body: text,
@@ -96,6 +96,71 @@ async function messages(db: DB, v: Row, echo: boolean) {
   }
 }
 
+/** Text, stored type and time of a WhatsApp message object (live, echo or history). */
+function describe(m: Row, fallback: string | null = null) {
+  const it = m.interactive ?? {}
+  const text: string = m.text?.body ?? it.button_reply?.title ?? it.list_reply?.title ?? m.button?.text ?? m.image?.caption ?? m.document?.caption ?? m.video?.caption
+    ?? fallback ?? (m.type === 'image' ? '[Image]' : m.type === 'document' ? `[${m.document?.filename ?? 'Document'}]` : m.type === 'audio' ? '[Voice note]' : m.type === 'video' ? '[Video]' : m.type === 'sticker' ? '[Sticker]' : m.type === 'media_placeholder' ? '[Media]' : m.type === 'location' ? `[Location ${m.location?.latitude},${m.location?.longitude}]` : m.type === 'reaction' ? `Reacted ${m.reaction?.emoji ?? ''}` : `[${m.type}]`)
+  const at = new Date(Number(m.timestamp ?? Date.now() / 1000) * 1000).toISOString()
+  const type = ['interactive', 'button'].includes(m.type) ? 'interactive' : ['text', 'image', 'document', 'audio', 'video'].includes(m.type) ? m.type : 'text'
+  return { text, type, at }
+}
+
+const historyStatus: Record<string, string> = { PENDING: 'sent', SENT: 'sent', DELIVERED: 'delivered', READ: 'read', PLAYED: 'read', ERROR: 'failed', FAILED: 'failed' }
+
+/** Coexistence: up to 180 days of chats from the WhatsApp Business app, sent once after onboarding, in chunks. */
+async function history(db: DB, v: Row) {
+  const { data: acct } = await db.from('wa_accounts').select('id, org_id').eq('phone_number_id', v.metadata?.phone_number_id).maybeSingle()
+  if (!acct) return
+  for (const h of v.history ?? []) {
+    if (h.errors?.length) { // the business declined to share history (code 2593109) or the sync failed
+      const { data: cur } = await db.from('wa_accounts').select('meta_sync').eq('id', acct.id).single()
+      await db.from('wa_accounts').update({ meta_sync: { ...(cur?.meta_sync ?? {}), history_result: { errors: h.errors, at: new Date().toISOString() } } }).eq('id', acct.id)
+      continue
+    }
+    for (const t of h.threads ?? []) {
+      const customer = String(t.context?.wa_id ?? t.id ?? '').replace(/\D/g, '')
+      if (!customer) continue
+      const { contact } = await upsertContact(db, acct.org_id, '+' + customer, { name: t.context?.username, source: 'WhatsApp Business app' })
+      const convo = await openConversation(db, acct.org_id, contact.id, 'whatsapp', acct.id)
+      const rows = (t.messages ?? []).filter((m: Row) => m.id).map((m: Row) => {
+        const out = String(m.from ?? '').replace(/\D/g, '') !== customer
+        const { text, type, at } = describe(m)
+        return {
+          org_id: acct.org_id, conversation_id: convo.id, direction: out ? 'out' : 'in', type, body: text,
+          status: out ? historyStatus[String(m.history_context?.status ?? '').toUpperCase()] ?? 'sent' : 'received',
+          author: out ? 'WhatsApp Business app' : null, wa_message_id: m.id, created_at: at,
+          meta: { raw_type: m.type, imported: true },
+        }
+      })
+      if (!rows.length) continue
+      await db.from('messages').upsert(rows, { onConflict: 'wa_message_id', ignoreDuplicates: true })
+      const newest = rows.reduce((a: Row, b: Row) => (b.created_at > a.created_at ? b : a))
+      // a new conversation has no last message yet (its time defaults to now), so the import sets it
+      if (!convo.last_message || !convo.last_message_at || newest.created_at > new Date(convo.last_message_at).toISOString()) {
+        await db.from('conversations').update({ last_message: newest.body, last_message_at: newest.created_at }).eq('id', convo.id)
+      }
+    }
+  }
+}
+
+/** Coexistence: the WhatsApp Business app's contacts, then every later add or edit. Removals keep the CRM contact. */
+async function contactSync(db: DB, v: Row) {
+  const { data: acct } = await db.from('wa_accounts').select('org_id').eq('phone_number_id', v.metadata?.phone_number_id).maybeSingle()
+  if (!acct) return
+  for (const s of v.state_sync ?? []) {
+    const phone = String(s.contact?.phone_number ?? '').replace(/\D/g, '')
+    if (s.type !== 'contact' || s.action !== 'add' || !phone) continue
+    await upsertContact(db, acct.org_id, '+' + phone, { name: s.contact.full_name || s.contact.first_name || null, source: 'WhatsApp Business app' })
+  }
+}
+
+/** Meta unlinked the number (e.g. the Business app was unused for about 14 days): stop treating it as connected. */
+async function accountUpdate(db: DB, wabaId: string, v: Row) {
+  if (v.event !== 'PARTNER_REMOVED') return
+  await db.from('wa_accounts').update({ status: 'disconnected' }).eq('waba_id', String(v.waba_info?.waba_id ?? wabaId))
+}
+
 async function processInstagram(db: DB, payload: Row) {
   for (const entry of payload.entry ?? []) {
     for (const ev of entry.messaging ?? []) {
@@ -119,15 +184,18 @@ async function processInstagram(db: DB, payload: Row) {
 export default async function handler(req: Request): Promise<Response> {
   const url = new URL(req.url)
   if (req.method === 'GET') {
-    if (url.searchParams.get('hub.mode') === 'subscribe' && url.searchParams.get('hub.verify_token') === (Deno.env.get('META_VERIFY_TOKEN') ?? '')) {
+    const verifyToken = Deno.env.get('META_VERIFY_TOKEN') ?? ''
+    if (verifyToken && url.searchParams.get('hub.mode') === 'subscribe' && safeEqual(url.searchParams.get('hub.verify_token') ?? '', verifyToken)) {
       return new Response(url.searchParams.get('hub.challenge') ?? '', { status: 200 })
     }
     return new Response('Forbidden', { status: 403 })
   }
   if (req.method !== 'POST') return new Response('Method not allowed', { status: 405 })
+  const secret = Deno.env.get('META_APP_SECRET') ?? ''
+  if (!secret) return new Response('Not configured', { status: 503 }) // never accept events signed with an empty key
   const raw = await req.text() // must be the raw body for the HMAC check
   const sig = req.headers.get('x-hub-signature-256') ?? ''
-  const expected = 'sha256=' + await hmacHex(Deno.env.get('META_APP_SECRET') ?? '', raw)
+  const expected = 'sha256=' + await hmacHex(secret, raw)
   if (!safeEqual(sig, expected)) return new Response('Bad signature', { status: 401 })
   const payload = JSON.parse(raw)
   // Answer fast: Meta retries for up to 7 days if we are slow.

@@ -358,6 +358,46 @@ const newAcct = await one(`select * from wa_accounts where phone_number_id = 'PN
 ok('new number saved with its limit, token in Vault', newAcct.messaging_tier === '2K / day' && (await rest('rpc/wa_token', { body: { p_account: newAcct.id }, token: SERVICE })).data === 'BUSINESS_TOKEN_CODE1')
 await fn('wa-onboard', { code: 'CODE2', waba_id: 'WABA_CO', phone_number_id: 'PNID_CO', coexistence: true }, tA)
 ok('Coexistence numbers are not re-registered', !(await metaCalls()).some((c) => c.path === '/PNID_CO/register'))
+
+section('Coexistence: WhatsApp Business app numbers')
+await resetCalls()
+const coOnb = await fn('wa-onboard', { code: 'CODE3', waba_id: 'WABA_LOOK', coexistence: true }, tA) // Meta's finish event carries only waba_id
+const coCalls = await metaCalls()
+const syncTypes = coCalls.filter((c) => c.path === '/PNID_LOOKUP/smb_app_data').map((c) => c.body?.sync_type)
+ok('number looked up from the WhatsApp account when signup returns only waba_id', coOnb.data.connected && coCalls.some((c) => c.path === '/WABA_LOOK/phone_numbers'), JSON.stringify(coOnb.data))
+ok('contact sync then history sync started right after connecting', JSON.stringify(syncTypes) === '["smb_app_state_sync","history"]', JSON.stringify(syncTypes))
+const coAcct = await one(`select * from wa_accounts where phone_number_id = 'PNID_LOOKUP'`)
+ok('Meta sync request ids kept on the account', coAcct.coexistence && coAcct.meta_sync?.history?.request_id === 'REQ_history' && coAcct.meta_sync?.smb_app_state_sync?.request_id === 'REQ_smb_app_state_sync', JSON.stringify(coAcct.meta_sync))
+const coChange = (field, value) => metaWebhook({ object: 'whatsapp_business_account', entry: [{ id: 'WABA_LOOK', changes: [{ field, value: { messaging_product: 'whatsapp', metadata: { display_phone_number: '918019238515', phone_number_id: 'PNID_LOOKUP' }, ...value } }] }] })
+await coChange('smb_app_state_sync', { state_sync: [
+  { type: 'contact', contact: { full_name: 'Ravi Kumar', first_name: 'Ravi', phone_number: '919812300001' }, action: 'add', metadata: { timestamp: '1765800000' } },
+  { type: 'contact', contact: { phone_number: '919812300002' }, action: 'remove', metadata: { timestamp: '1765800000' } },
+] })
+ok('Business app contacts are added to the CRM; removals are ignored', (await one(`select name, source from contacts where org_id = $1 and phone = '+919812300001'`, [O]))?.name === 'Ravi Kumar' && !(await one(`select 1 from contacts where org_id = $1 and phone = '+919812300002'`, [O])))
+const outboxBefore = (await one(`select count(*)::int n from events_outbox where org_id = $1 and event = 'message.received'`, [O])).n
+const hist = { history: [{ metadata: { phase: 0, chunk_order: 1, progress: 100 }, threads: [{ id: '919812300001', context: { wa_id: '919812300001' }, messages: [
+  { from: '919812300001', id: 'wamid.H1', timestamp: '1765700000', type: 'text', text: { body: 'Do you deliver to Kakinada?' }, history_context: { status: 'READ' } },
+  { from: '918019238515', to: '919812300001', id: 'wamid.H2', timestamp: '1765700100', type: 'text', text: { body: 'Yes, in 2 days.' }, history_context: { status: 'READ' } },
+  { from: '919812300001', id: 'wamid.H3', timestamp: '1765700200', type: 'media_placeholder', history_context: { status: 'DELIVERED' } },
+] }] }] }
+await coChange('history', hist)
+await coChange('history', hist) // Meta may resend a chunk
+const hRows = await q(`select m.wa_message_id, m.direction, m.status, m.body, m.meta from messages m join conversations c on c.id = m.conversation_id join contacts t on t.id = c.contact_id where t.phone = '+919812300001' order by m.created_at`)
+ok('chat history imported in order with direction and status, once', hRows.length === 3 && hRows[0].direction === 'in' && hRows[1].direction === 'out' && hRows[1].status === 'read' && hRows[2].body === '[Media]' && hRows.every((r) => r.meta?.imported === true), JSON.stringify(hRows))
+const hConvo = await one(`select c.* from conversations c join contacts t on t.id = c.contact_id where t.phone = '+919812300001'`)
+ok('imported chat shows its latest message without unread or an open reply window', hConvo.last_message === '[Media]' && (hConvo.unread_count ?? 0) === 0 && !hConvo.window_expires_at, JSON.stringify({ u: hConvo.unread_count, w: hConvo.window_expires_at }))
+ok('imported messages send no developer webhook events', (await one(`select count(*)::int n from events_outbox where org_id = $1 and event = 'message.received'`, [O])).n === outboxBefore)
+await coChange('history', { history: [{ errors: [{ code: 2593109, title: 'History sync is turned off by the business from the WhatsApp Business App' }] }] })
+ok('a declined history share is recorded on the account', (await one(`select meta_sync from wa_accounts where phone_number_id = 'PNID_LOOKUP'`)).meta_sync?.history_result?.errors?.[0]?.code === 2593109)
+await metaWebhook({ object: 'whatsapp_business_account', entry: [{ id: 'WABA_LOOK', changes: [{ field: 'account_update', value: { event: 'PARTNER_REMOVED', waba_info: { waba_id: 'WABA_LOOK' }, disconnection_info: { reason: 'PRIMARY_INACTIVITY', initiated_by: 'SYSTEM' } } }] }] })
+ok('Meta unlinking the number marks it disconnected', (await one(`select status from wa_accounts where phone_number_id = 'PNID_LOOKUP'`)).status === 'disconnected')
+
+section('Early access to WhatsApp connect')
+ok('a workspace cannot grant itself early access', (await rest('feature_access', { body: { org_id: O, whatsapp_connect: true }, token: tA })).status >= 400 && !(await one(`select 1 from feature_access where org_id = $1`, [O])))
+await q(`insert into feature_access (org_id, whatsapp_connect, note) values ($1, true, 'test')`, [O])
+const faA = (await rest(`feature_access?select=whatsapp_connect&org_id=eq.${O}`, { method: 'GET', token: tA })).data
+const faB = (await rest(`feature_access?select=whatsapp_connect&org_id=eq.${O}`, { method: 'GET', token: tB })).data
+ok('members read their early access; other workspaces cannot', faA?.[0]?.whatsapp_connect === true && Array.isArray(faB) && faB.length === 0, JSON.stringify({ faA, faB }))
 await q(`update organizations set plan = 'pro' where id = $1`, [O]) // Growth allows 3 integrations; this workspace already uses more
 const ig = await fn('integrations-connect', { action: 'connect', key: 'instagram', credentials: { page_token: 'PAGE_TOKEN' }, settings: { page_id: 'PAGE1', ig_user_id: 'IG_A' } }, tA)
 ok('Instagram connects and subscribes the page', ig.data.connected && (await metaCalls()).some((c) => c.path === '/PAGE1/subscribed_apps'))

@@ -1,11 +1,12 @@
 import clsx from 'clsx'
 import { Check, Laptop, Smartphone } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { db, invoke, useTable } from '../../lib/store'
 import { supabase } from '../../lib/supabase'
 import { Button, PageHeader, Panel, useToast } from '../../components/ui'
-import { WHATSAPP_PENDING_NOTE } from '../../lib/launch'
+import { useAuth } from '../../lib/auth'
+import { META_READY, WHATSAPP_LIVE, WHATSAPP_PENDING_NOTE } from '../../lib/launch'
 
 /*
   Connects a WhatsApp number with Meta Embedded Signup (v4).
@@ -15,8 +16,6 @@ import { WHATSAPP_PENDING_NOTE } from '../../lib/launch'
 
 const APP_ID = import.meta.env.VITE_META_APP_ID as string | undefined
 const CONFIG_ID = import.meta.env.VITE_META_CONFIG_ID as string | undefined
-/** A live workspace without Meta app keys can't connect a number yet (Meta approval pending). Only the sample workspace fakes it. */
-const PENDING = !!supabase && !(APP_ID && CONFIG_ID)
 
 declare global { interface Window { FB?: { init: (o: object) => void; login: (cb: (r: { authResponse?: { code?: string } }) => void, o: object) => void }; fbAsyncInit?: () => void } }
 
@@ -37,6 +36,16 @@ export default function Onboarding() {
   const [path, setPath] = useState<'coexist' | 'new'>('coexist')
   const [busy, setBusy] = useState(false)
   const connected = accounts.some((a) => a.status === 'connected')
+  const { org } = useAuth()
+  // Until Meta approves App Review, only workspaces with early access can connect (others would hit Meta's error).
+  const [early, setEarly] = useState(false)
+  useEffect(() => {
+    if (!supabase || !META_READY || WHATSAPP_LIVE || !org) return
+    supabase.from('feature_access').select('whatsapp_connect').eq('org_id', org.id).maybeSingle()
+      .then(({ data }) => setEarly(!!(data as { whatsapp_connect?: boolean } | null)?.whatsapp_connect))
+  }, [org])
+  /** A live workspace can connect only with the Meta app keys in the build and access opened. The sample workspace fakes it. */
+  const PENDING = !!supabase && !(META_READY && (WHATSAPP_LIVE || early))
 
   async function start() {
     if (PENDING) return
