@@ -2,6 +2,8 @@ import clsx from 'clsx'
 import { ArrowRight, Bot, Check, Inbox, Megaphone, ShoppingBag } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useWhatsApp } from '../../lib/whatsapp'
+import { ConnectionNotice } from '../../components/app/ConnectionNotice'
 import { useAuth } from '../../lib/auth'
 import { inr, num, pct, timeAgo } from '../../lib/format'
 import { useTable } from '../../lib/store'
@@ -16,14 +18,19 @@ const sampleRead = [690, 1020, 830, 1350, 1190, 1960, 1570]
 export default function Overview() {
   const { user } = useAuth()
   const { rows: convos } = useTable('conversations')
-  const { rows: contacts } = useTable('contacts')
-  const { rows: campaigns } = useTable('campaigns')
-  const { rows: templates } = useTable('templates')
+  const contactQuery = useTable('contacts')
+  const { rows: contacts } = contactQuery
+  const campaignQuery = useTable('campaigns')
+  const { rows: campaigns } = campaignQuery
+  const templateQuery = useTable('templates')
+  const { rows: templates } = templateQuery
   const { rows: orders } = useTable('orders')
-  const { rows: accounts } = useTable('wa_accounts')
-  const { rows: flows } = useTable('flows')
-  const { data: stats, live } = useAnalytics(30)
-  const week = live && stats ? stats.messages_by_day : days.map((d, i) => ({ day: d, sent: sampleSent[i], read: sampleRead[i] }))
+  const account = useWhatsApp()
+  const flowQuery = useTable('flows')
+  const { rows: flows } = flowQuery
+  const setupQueries = [contactQuery, campaignQuery, templateQuery, flowQuery]
+  const { data: stats, live, error: statsError } = useAnalytics(30)
+  const week = live ? stats?.messages_by_day ?? [] : days.map((d, i) => ({ day: d, sent: sampleSent[i], read: sampleRead[i] }))
   const fees = live ? stats?.fees ?? {} : { marketing: 3460, utility: 214, authentication: 58, service: 0 }
 
   const open = convos.filter((c) => c.status === 'open')
@@ -34,7 +41,7 @@ export default function Overview() {
   const byId = new Map(contacts.map((c) => [c.id, c]))
 
   const checklist = [
-    { done: accounts.some((a) => a.status === 'connected'), label: 'Connect your WhatsApp number', to: '/app/onboarding', why: 'Everything else runs on it. Meta’s signup takes about 10 minutes.', cta: 'Connect now' },
+    { done: !!account.primary, label: account.primary ? 'WhatsApp connected' : 'Connect your WhatsApp number', to: account.primary ? '/app/settings' : '/app/onboarding', why: 'Everything else runs on it. Meta’s signup takes about 10 minutes.', cta: 'Connect now' },
     { done: templates.some((t) => t.status === 'approved'), label: 'Get a template approved', to: '/app/templates', why: 'Templates let you message customers first, like offers and reminders.', cta: 'Write a template' },
     { done: contacts.length > 0, label: 'Import your contacts', to: '/app/contacts', why: 'Bring customers in so broadcasts and follow-ups have someone to reach.', cta: 'Import contacts' },
     { done: flows.some((f) => f.active), label: 'Switch on a welcome chatbot', to: '/app/chatbots', why: 'It greets every new customer and answers the common questions for you.', cta: 'Set up the chatbot' },
@@ -53,7 +60,11 @@ export default function Overview() {
     <div className="mx-auto max-w-[1200px]">
       <PageHeader title={`Good ${new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 17 ? 'afternoon' : 'evening'}, ${user?.name?.split(' ')[0] ?? ''}`} sub={`${open.length} open chats, ${unassigned} waiting for an owner.`} />
 
-      <NextStep steps={checklist} next={next} done={doneCount} />
+      {account.loading || account.error ? <ConnectionNotice />
+        : setupQueries.some((q) => q.error) ? (
+          <Panel className="p-5"><p role="alert">Could not load your setup progress. <button className="underline" onClick={() => setupQueries.forEach((q) => { if (q.error) q.refresh() })}>Try again</button></p></Panel>
+        ) : setupQueries.some((q) => q.loading) ? <p role="status">Checking setup progress…</p>
+          : <NextStep steps={checklist} next={next} done={doneCount} />}
 
       <ul className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {quick.map((q, i) => (
@@ -80,7 +91,7 @@ export default function Overview() {
       <div className="mt-6 grid gap-6 lg:grid-cols-[1.6fr_1fr]">
         <Panel className="p-5">
           <div className="flex items-baseline justify-between gap-2"><h2 className="text-lg font-bold">Messages this week</h2>{!live && <span className="text-sm text-ink-3">Sample data</span>}</div>
-          <div className="mt-4"><Lines labels={week.map((d) => d.day)} series={[{ name: 'Sent', color: '#111111', values: week.map((d) => d.sent) }, { name: 'Read', color: '#2e86e8', values: week.map((d) => d.read) }]} /></div>
+          <div className="mt-4">{live && !stats ? <p role="status">{statsError ? 'Message data is unavailable.' : 'Loading messages…'}</p> : <Lines labels={week.map((d) => d.day)} series={[{ name: 'Sent', color: '#111111', values: week.map((d) => d.sent) }, { name: 'Read', color: '#2e86e8', values: week.map((d) => d.read) }]} />}</div>
         </Panel>
         <Panel>
           <div className="flex items-center justify-between px-5 pt-5"><h2 className="text-lg font-bold">Chats needing a reply</h2><Link to="/app/inbox" className="text-sm font-semibold underline underline-offset-2">Open inbox</Link></div>
@@ -110,7 +121,7 @@ export default function Overview() {
           <h2 className="text-lg font-bold">Meta fees this month</h2>
           <p className="text-sm text-ink-3">{live ? 'Billed by Meta at its rates' : 'Sample data'}</p>
           <div className="mt-4">
-            <Meter rows={(['marketing', 'utility', 'authentication', 'service'] as const).map((k, i) => ({ label: k === 'service' ? 'Service (over 1,000 free)' : k[0].toUpperCase() + k.slice(1), value: Number(fees[k] ?? 0), display: inr(Number(fees[k] ?? 0), { decimals: 2 }), color: ['#111111', '#2e86e8', '#f2b233', '#8a8a82'][i] }))} />
+            {live && !stats ? <p role="status">{statsError ? 'Fee data is unavailable.' : 'Loading fees…'}</p> : <Meter rows={(['marketing', 'utility', 'authentication', 'service'] as const).map((k, i) => ({ label: k === 'service' ? 'Service (over 1,000 free)' : k[0].toUpperCase() + k.slice(1), value: Number(fees[k] ?? 0), display: inr(Number(fees[k] ?? 0), { decimals: 2 }), color: ['#111111', '#2e86e8', '#f2b233', '#8a8a82'][i] }))} />}
           </div>
         </Panel>
         <Panel className="p-5">

@@ -90,7 +90,7 @@ export default function Contacts() {
             <input value={bulkTag} onChange={(e) => setBulkTag(e.target.value)} placeholder="Tag name" className="rounded-full px-3 py-1 text-ink" />
             <Button size="sm" variant="light">Add tag</Button>
           </form>
-          <Button size="sm" variant="light" onClick={() => nav('/app/broadcasts?new=1')}>Broadcast to them</Button>
+          <Button size="sm" variant="light" onClick={() => nav('/app/broadcasts?new=1&audience=selected', { state: { contactIds: [...sel] } })}>Broadcast to them</Button>
           <Button size="sm" variant="ghost" className="ml-auto text-white hover:bg-white/10" onClick={() => setSel(new Set())}>Clear</Button>
         </div>
       )}

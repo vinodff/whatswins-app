@@ -34,6 +34,12 @@ async function check(page, path, { mobile }) {
     const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
     ok(`${label}: no sideways scrolling`, over <= 1, `${over}px too wide`)
   } else {
+    // Read final contrast after the delayed hero entrance, not a frame of its opacity transition.
+    await page.evaluate(async () => {
+      await document.fonts.ready
+      const intro = document.getAnimations().filter((a) => a.animationName === 'mk-rise')
+      await Promise.allSettled(intro.map((a) => a.finished))
+    })
     await page.addScriptTag({ content: axeSource })
     const res = await page.evaluate(async () => (await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'], resultTypes: ['violations'] })).violations
       .filter((v) => ['serious', 'critical'].includes(v.impact))
@@ -62,6 +68,23 @@ for (const mobile of [false, true]) {
   for (const p of marketing) await check(page, p, { mobile })
   await login(page)
   for (const p of app) await check(page, p, { mobile })
+  await check(page, '/app/chatbots/f1', { mobile })
+  const closeGuide = page.getByRole('button', { name: 'Close the guide' })
+  if (await closeGuide.isVisible()) await closeGuide.click()
+  const menu = page.getByRole('button', { name: 'Edit Welcome menu' })
+  if (mobile) {
+    await page.getByRole('combobox', { name: 'Add a step' }).selectOption('message')
+    await page.getByLabel('Step name').fill('Mobile greeting')
+    await page.getByRole('button', { name: 'Done', exact: true }).click()
+    await page.getByRole('button', { name: 'Save', exact: true }).click()
+    await page.getByText('Flow saved').waitFor()
+    await page.reload({ waitUntil: 'networkidle' })
+    ok('phone builder saves a new step', await page.getByRole('button', { name: 'Edit Mobile greeting' }).isVisible())
+  } else {
+    await menu.press('Enter')
+    await page.getByLabel('Step name').waitFor()
+    ok('keyboard opens the correct chatbot step', await page.getByLabel('Step name').inputValue() === 'Welcome menu')
+  }
   await ctx.close()
 }
 

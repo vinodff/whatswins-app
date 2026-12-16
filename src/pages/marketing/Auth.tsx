@@ -155,6 +155,38 @@ function SignupForm() {
   )
 }
 
+export function NewPassword() {
+  const { finishRecovery, signOut } = useAuth()
+  const navigate = useNavigate()
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  usePageTitle('Choose a new password')
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const fields = new FormData(event.currentTarget)
+    if (fields.get('password') !== fields.get('confirm')) { setError('Passwords do not match.'); return }
+    setBusy(true)
+    try {
+      await finishRecovery(String(fields.get('password')))
+      navigate('/app', { replace: true })
+    } catch (e) { setError(e instanceof Error ? e.message : 'Could not update your password.') }
+    finally { setBusy(false) }
+  }
+  return (
+    <Shell title="Choose a new password" sub="Use at least 8 characters.">
+      <form onSubmit={submit} className="space-y-4">
+        <label className="block"><span className="label">New password</span><input type="password" name="password" required minLength={8} autoComplete="new-password" className="field" /></label>
+        <label className="block"><span className="label">Confirm password</span><input type="password" name="confirm" required minLength={8} autoComplete="new-password" className="field" /></label>
+        {error && <p role="alert" className="text-rose">{error}</p>}
+        <Button className="w-full" disabled={busy}>{busy ? 'Saving…' : 'Update password'}</Button>
+        <button type="button" disabled={busy} className="underline" onClick={async () => {
+          try { await signOut(); navigate('/login', { replace: true }) } catch { setError('Could not log out. Please try again.') }
+        }}>Cancel and log out</button>
+      </form>
+    </Shell>
+  )
+}
+
 export function ForgotPassword() {
   const { resetPassword } = useAuth()
   const [sent, setSent] = useState('')

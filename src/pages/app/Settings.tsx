@@ -1,14 +1,16 @@
 import clsx from 'clsx'
 import { Plus, Sparkles, Trash } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
+import { useWhatsApp } from '../../lib/whatsapp'
+import { ConnectionNotice } from '../../components/app/ConnectionNotice'
 import { PLANS } from '../../content'
 import { aiStatus, aiTestAgent, buyPlan, inviteTeammate, live, planUsage, type AiStatus, type PlanUsage } from '../../lib/actions'
 import { useAuth } from '../../lib/auth'
 import { CHECKOUT_OPEN, TRIAL_NOTE } from '../../lib/launch'
 import { supabase } from '../../lib/supabase'
 import { inr } from '../../lib/format'
-import { db, useTable } from '../../lib/store'
+import { db, invoke, useTable } from '../../lib/store'
 import type { TeamMember } from '../../lib/types'
 import { feeTotal, useAnalytics } from '../../lib/useAnalytics'
 import { Avatar, Badge, Button, PageHeader, Panel, Tabs, Toggle, useToast } from '../../components/ui'
@@ -20,7 +22,10 @@ type Tab = 'number' | 'team' | 'hours' | 'ai' | 'replies' | 'billing'
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 
 export default function Settings() {
-  const [tab, setTab] = useState<Tab>('number')
+  const [params, setParams] = useSearchParams()
+  const requested = params.get('tab')
+  const tab: Tab = requested === 'team' || requested === 'hours' || requested === 'ai' || requested === 'replies' || requested === 'billing' ? requested : 'number'
+  const setTab = (value: Tab) => setParams(value === 'number' ? {} : { tab: value })
   return (
     <div className="mx-auto max-w-[1000px]">
       <PageHeader title="Settings" />
@@ -36,7 +41,8 @@ export default function Settings() {
 }
 
 function NumberTab() {
-  const { rows } = useTable('wa_accounts')
+  const { rows, loading, error, primary } = useWhatsApp()
+  if (loading || error) return <ConnectionNotice />
   if (!rows.length) return <Panel className="p-6"><h2 className="text-lg font-bold">No number connected</h2><p className="mt-1 text-ink-2">Connect a WhatsApp number to start sending.</p><Link to="/app/onboarding" className="mt-4 inline-flex h-11 items-center rounded-full bg-leaf px-5 font-semibold text-white">Connect number</Link></Panel>
   return (
     <div className="space-y-4">
@@ -53,15 +59,27 @@ function NumberTab() {
           <p className="mt-5 rounded-xl bg-mist px-4 py-3 text-[15px] text-ink-2">Keep quality high by messaging only people who opted in. ConvoWins stops marketing messages to anyone who replies STOP.</p>
         </Panel>
       ))}
-      <Link to="/app/onboarding" className="inline-flex items-center gap-2 font-semibold text-forest underline"><Plus size={16} />Add another number</Link>
+      <Link to={primary ? '/app/onboarding?add=1' : '/app/onboarding'} className="inline-flex items-center gap-2 font-semibold text-forest underline"><Plus size={16} />{primary ? 'Add another number' : 'Connect number'}</Link>
     </div>
   )
 }
 
 function TeamTab() {
   const toast = useToast()
-  const { org } = useAuth()
+  const { org, user, demo } = useAuth()
   const { rows } = useTable('team_members')
+  const me = rows.find((member) => demo ? member.id === user?.id : member.user_id === user?.id)
+  const canManage = me?.role === 'owner' || me?.role === 'admin'
+  async function changeMember(member: TeamMember, role?: TeamMember['role']) {
+    setBusy(true)
+    try {
+      if (supabase) await invoke('team-invite', { action: role ? 'set_role' : 'remove', member_id: member.id, role })
+      else if (role) await db.update('team_members', member.id, { role })
+      else await db.remove('team_members', member.id)
+      toast(role ? 'Role updated' : 'Team member removed')
+    } catch (err) { toast(err instanceof Error ? err.message : 'Could not update the team', 'error') }
+    finally { setBusy(false) }
+  }
   const [busy, setBusy] = useState(false)
   async function invite(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -80,18 +98,18 @@ function TeamTab() {
           <li key={m.id} className="flex flex-wrap items-center gap-3 py-3">
             <Avatar name={m.name} />
             <div className="min-w-0 flex-1"><div className="font-semibold">{m.name} {m.status === 'invited' && <Badge tone="amber">Invite sent</Badge>}</div><div className="truncate text-sm text-ink-3">{m.email}</div></div>
-            <select aria-label={`Role for ${m.name}`} disabled={m.role === 'owner'} value={m.role} onChange={(e) => { db.update('team_members', m.id, { role: e.target.value as TeamMember['role'] }); toast('Role updated') }} className="field w-auto py-1.5 capitalize">
+            <select aria-label={`Role for ${m.name}`} disabled={busy || !canManage || m.id === me?.id || m.role === 'owner'} value={m.role} onChange={(e) => void changeMember(m, e.target.value as TeamMember['role'])} className="field w-auto py-1.5 capitalize">
               {['owner', 'admin', 'agent'].map((r) => <option key={r} value={r} disabled={r === 'owner'}>{r}</option>)}
             </select>
-            {m.role !== 'owner' && <button onClick={() => db.remove('team_members', m.id)} className="rounded-full p-2 text-ink-3 hover:bg-mist" aria-label={`Remove ${m.name}`}><Trash size={16} /></button>}
+            {canManage && m.id !== me?.id && m.role !== 'owner' && <button disabled={busy} onClick={() => void changeMember(m)} className="rounded-full p-2 text-ink-3 hover:bg-mist" aria-label={`Remove ${m.name}`}><Trash size={16} /></button>}
           </li>
         ))}
       </ul>
-      <form onSubmit={invite} className="mt-4 flex flex-wrap gap-2">
+      {canManage && <form onSubmit={invite} className="mt-4 flex flex-wrap gap-2">
         <input name="email" type="email" required placeholder="teammate@business.com" className="field max-w-sm flex-1" />
-        <select name="role" className="field w-auto"><option value="agent">Agent</option><option value="admin">Admin</option></select>
+        <select aria-label="Teammate role" name="role" className="field w-auto"><option value="agent">Agent</option><option value="admin">Admin</option></select>
         <Button disabled={busy}>{busy ? 'Sending…' : 'Send invite'}</Button>
-      </form>
+      </form>}
       <p className="mt-3 text-sm text-ink-3">They get an email to set a password. Agents see the inbox and contacts; admins also manage templates, broadcasts, integrations and billing.</p>
     </Panel>
   )
@@ -114,7 +132,8 @@ function HoursTab() {
       </div>
       <label className="mt-5 block"><span className="label">Default away message</span><textarea className="field" rows={2} value={away} onChange={(e) => setAway(e.target.value)} /></label>
       <label className="mt-4 flex items-center gap-3"><Toggle label="Round-robin assignment" checked={rr} onChange={setRr} />Assign handed-off chats to the least busy teammate</label>
-      <Button className="mt-5" onClick={async () => { await updateOrg({ business_hours: h, settings: { ...org!.settings, away_message: away, round_robin: rr } }); toast('Saved') }}>Save</Button>
+      <Button className="mt-5" onClick={async () => { try { await updateOrg({ business_hours: h, settings: { ...org!.settings, away_message: away, round_robin: rr } }); toast('Saved') }
+        catch { toast('Could not save business hours and preferences', 'error') } }}>Save</Button>
     </Panel>
   )
 }
@@ -141,8 +160,10 @@ function AiTab() {
     e.preventDefault()
     const form = e.currentTarget
     const f = Object.fromEntries(new FormData(form)) as Record<string, string>
-    await db.insert('knowledge_articles', { title: f.title, body: f.body })
-    toast('Added to the knowledge base'); form.reset()
+    try {
+      await db.insert('knowledge_articles', { title: f.title, body: f.body })
+      toast('Added to the knowledge base'); form.reset()
+    } catch { toast('Could not add this article. Please try again.', 'error') }
   }
   return (
     <div className="space-y-4">
@@ -153,7 +174,8 @@ function AiTab() {
           <input type="checkbox" className="mt-1" checked={actions} onChange={(e) => setActions(e.target.checked)} />
           <span><span className="font-semibold">Let the AI agent take actions</span><span className="block text-[15px] text-ink-2">Search your catalog and send product photos and payment links, save customer details, book appointments in your <a href="/app/bookings" className="underline">booking hours</a>, schedule follow-ups and leave notes for your team. Needs OpenAI.</span></span>
         </label>
-        <Button className="mt-4" onClick={async () => { await updateOrg({ settings: { ...org!.settings, ai_enabled: on, ai_instructions: instr, ai_actions: actions } }); toast(on ? 'AI agent is on' : 'AI agent is off') }}>Save</Button>
+        <Button className="mt-4" onClick={async () => { try { await updateOrg({ settings: { ...org!.settings, ai_enabled: on, ai_instructions: instr, ai_actions: actions } }); toast(on ? 'AI agent is on' : 'AI agent is off') }
+          catch { toast('Could not save AI settings', 'error') } }}>Save</Button>
         {live() && status && (status.provider
           ? <p className="mt-3 flex items-center gap-1.5 text-sm text-ink-2"><span className="h-2 w-2 rounded-full bg-leaf" />Connected to {status.provider === 'openai' ? 'OpenAI' : status.provider === 'gemini' ? 'Google Gemini' : 'Anthropic Claude'} ({status.model}).</p>
           : <p className="mt-3 text-sm text-[#8a5a00]">No AI key yet. Add OPENAI_API_KEY in your Supabase function secrets. Until then, replies come from the closest matching article.</p>)}
@@ -165,7 +187,8 @@ function AiTab() {
           <label><span className="label">At</span><select className="field" value={digest.hour} onChange={(e) => setDigest((d) => ({ ...d, hour: Number(e.target.value) }))}>{[6, 7, 8, 9, 10, 11, 12, 18, 20, 21].map((h) => <option key={h} value={h}>{h < 12 ? `${h} am` : h === 12 ? '12 pm' : `${h - 12} pm`}</option>)}</select></label>
         </div>
         <p className="mt-2 text-[13px] text-ink-3">WhatsApp delivers it when that number has messaged your business number in the last 24 hours. Send a quick "hi" from it each day, or read the digest on your dashboard.</p>
-        <Button className="mt-4" onClick={async () => { await updateOrg({ settings: { ...org!.settings, digest } }); toast(digest.enabled ? 'Daily digest is on' : 'Daily digest is off') }}>Save digest</Button>
+        <Button className="mt-4" onClick={async () => { try { await updateOrg({ settings: { ...org!.settings, digest } }); toast(digest.enabled ? 'Daily digest is on' : 'Daily digest is off') }
+          catch { toast('Could not save daily digest settings', 'error') } }}>Save digest</Button>
       </Panel>
       <Panel className="p-6">
         <h2 className="flex items-center gap-2 text-lg font-bold"><Sparkles size={18} className="text-leaf" />Try the AI agent</h2>
@@ -185,7 +208,7 @@ function AiTab() {
       <Panel className="p-6">
         <h2 className="text-lg font-bold">Knowledge base</h2>
         <ul className="mt-3 divide-y divide-line">
-          {rows.map((a) => <li key={a.id} className="flex items-start gap-3 py-3"><div className="flex-1"><div className="font-semibold">{a.title}</div><p className="text-ink-2">{a.body}</p></div><button onClick={() => db.remove('knowledge_articles', a.id)} className="rounded-full p-2 text-ink-3 hover:bg-mist" aria-label={`Delete ${a.title}`}><Trash size={16} /></button></li>)}
+          {rows.map((a) => <li key={a.id} className="flex items-start gap-3 py-3"><div className="flex-1"><div className="font-semibold">{a.title}</div><p className="text-ink-2">{a.body}</p></div><button onClick={() => db.remove('knowledge_articles', a.id).catch(() => toast('Could not remove this article', 'error'))} className="rounded-full p-2 text-ink-3 hover:bg-mist" aria-label={`Delete ${a.title}`}><Trash size={16} /></button></li>)}
           {!rows.length && <li className="py-3 text-ink-3">Add your delivery, payment, returns and product details.</li>}
         </ul>
         <form onSubmit={add} className="mt-4 space-y-2">
@@ -205,15 +228,17 @@ function RepliesTab() {
     e.preventDefault()
     const form = e.currentTarget
     const f = Object.fromEntries(new FormData(form)) as Record<string, string>
-    await db.insert('quick_replies', { shortcut: '/' + f.shortcut.replace(/^\//, '').toLowerCase(), text: f.text })
-    toast('Saved reply added'); form.reset()
+    try {
+      await db.insert('quick_replies', { shortcut: '/' + f.shortcut.replace(/^\//, '').toLowerCase(), text: f.text })
+      toast('Saved reply added'); form.reset()
+    } catch { toast('Could not add the saved reply. Check that the shortcut is unique.', 'error') }
   }
   return (
     <Panel className="p-6">
       <h2 className="text-lg font-bold">Saved replies</h2>
       <p className="mt-1 text-ink-2">Type the shortcut in the inbox reply box to insert the text.</p>
       <ul className="mt-4 divide-y divide-line">
-        {rows.map((r) => <li key={r.id} className="flex items-start gap-3 py-3"><code className="rounded bg-mist px-2 py-0.5 font-semibold">{r.shortcut}</code><p className="flex-1 text-ink-2">{r.text}</p><button onClick={() => db.remove('quick_replies', r.id)} className="rounded-full p-2 text-ink-3 hover:bg-mist" aria-label={`Delete ${r.shortcut}`}><Trash size={16} /></button></li>)}
+        {rows.map((r) => <li key={r.id} className="flex items-start gap-3 py-3"><code className="rounded bg-mist px-2 py-0.5 font-semibold">{r.shortcut}</code><p className="flex-1 text-ink-2">{r.text}</p><button onClick={() => db.remove('quick_replies', r.id).catch(() => toast('Could not remove the saved reply', 'error'))} className="rounded-full p-2 text-ink-3 hover:bg-mist" aria-label={`Delete ${r.shortcut}`}><Trash size={16} /></button></li>)}
       </ul>
       <form onSubmit={add} className="mt-4 grid gap-2 sm:grid-cols-[160px_1fr_auto]">
         <input name="shortcut" required placeholder="/shortcut" className="field" />
@@ -229,7 +254,7 @@ function BillingTab() {
   const { org, user, updateOrg } = useAuth()
   const [billing, setBilling] = useState<'monthly' | 'yearly'>('yearly')
   const [busy, setBusy] = useState('')
-  const { data, live: isLive } = useAnalytics(30)
+  const { data, live: isLive, error: feeError } = useAnalytics(30)
   const fees = isLive ? data?.fees ?? {} : { marketing: 3460, utility: 214, authentication: 58 }
   const current = PLANS.find((p) => p.id === org?.plan)
   const [usage, setUsage] = useState<PlanUsage | null>(null)
@@ -248,7 +273,7 @@ function BillingTab() {
   }
   return (
     <div className="grid gap-4 md:grid-cols-[1.3fr_1fr]">
-      {usage && (
+      {usage?.limits && (
         <Panel className="p-6 md:col-span-2">
           <div className="flex flex-wrap items-baseline justify-between gap-2"><h2 className="text-lg font-bold">Usage this month</h2>{!usage.active && <span className="rounded-full bg-[#fde4e4] px-3 py-1 text-sm font-semibold text-[#a32020]">Plan not active: messages are paused</span>}</div>
           <div className="mt-4 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
@@ -286,11 +311,13 @@ function BillingTab() {
       <Panel className="p-6">
         <h2 className="text-lg font-bold">Meta fees this month</h2>
         <p className="mt-1 text-ink-2">Meta bills these to the card on your WhatsApp account. ConvoWins adds nothing on top.</p>
+        {isLive && !data ? <p className="mt-3" role="status">{feeError ? 'Fee data is unavailable.' : 'Loading fees…'}</p> : <>
         <p className="mt-3 text-4xl font-extrabold tabular-nums">{inr(feeTotal(fees), { decimals: 2 })}</p>
         <dl className="mt-4 space-y-2 text-[15px]">
           {Object.entries(fees).map(([k, v]) => <div key={k} className="flex justify-between"><dt className="capitalize text-ink-2">{k}</dt><dd className="tabular-nums">{inr(Number(v), { decimals: 2 })}</dd></div>)}
           {!Object.keys(fees).length && <p className="text-ink-3">No billable messages yet this month.</p>}
         </dl>
+        </>}
         {!isLive && <p className="mt-3 text-sm text-ink-3">Sample data</p>}
       </Panel>
     </div>

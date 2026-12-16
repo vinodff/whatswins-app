@@ -3,12 +3,12 @@ import { PRELAUNCH } from './lib/launch'
 import { About, Contact, Delivery, Privacy, Refunds, Services, Terms } from './pages/marketing/Policies'
 import { BrowserRouter, HashRouter, MemoryRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider, useAuth } from './lib/auth'
-import { ToastProvider } from './components/ui'
+import { ToastProvider, useToast } from './components/ui'
 import { MarketingLayout } from './components/marketing/Chrome'
 import Home from './pages/marketing/Home'
 import Pricing from './pages/marketing/Pricing'
 import { BookDemo, Developers, Features, Integrations, Solutions } from './pages/marketing/Pages'
-import { ForgotPassword, Login, Signup } from './pages/marketing/Auth'
+import { ForgotPassword, Login, NewPassword, Signup } from './pages/marketing/Auth'
 import AppLayout from './components/app/AppLayout'
 import Overview from './pages/app/Overview'
 import Inbox from './pages/app/Inbox'
@@ -29,10 +29,24 @@ const mode = import.meta.env.VITE_ROUTER as string | undefined
 const Router = mode === 'memory' ? MemoryRouter : mode === 'hash' ? HashRouter : BrowserRouter
 
 function RequireAuth({ children }: { children: ReactNode }) {
-  const { user, loading } = useAuth()
+  const { user, org, loading, signOut } = useAuth()
+  const toast = useToast()
   if (loading) return <div className="grid min-h-screen place-items-center text-ink-3">Loading your workspace…</div>
   if (!user) return <Navigate to="/login" replace />
+  if (!org) return (
+    <main className="mx-auto max-w-md p-8">
+      <h1 className="text-xl font-bold">Could not load your workspace</h1>
+      <p className="mt-2">Check your connection and try again.</p>
+      <button className="mt-5 font-semibold underline" onClick={() => window.location.reload()}>Try again</button>
+      <button className="ml-5 underline" onClick={() => void signOut().catch(() => toast('Could not log out. Please try again.', 'error'))}>Log out</button>
+    </main>
+  )
   return <>{children}</>
+}
+
+function SessionRoutes({ children }: { children: ReactNode }) {
+  const { recovering } = useAuth()
+  return recovering ? <NewPassword /> : children
 }
 
 export default function App() {
@@ -40,6 +54,7 @@ export default function App() {
     <AuthProvider>
       <ToastProvider>
         <Router>
+          <SessionRoutes>
           <Routes>
             <Route element={<MarketingLayout />}>
               <Route index element={<Home />} />
@@ -82,6 +97,7 @@ export default function App() {
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          </SessionRoutes>
         </Router>
       </ToastProvider>
     </AuthProvider>

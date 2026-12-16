@@ -3,12 +3,12 @@ import clsx from 'clsx'
 import { ArrowRight, CornerDownLeft, Search } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useWhatsApp } from '../../lib/whatsapp'
 import { groups } from './nav'
 
 interface Item { label: string; to: string; group: string; keys: string }
 
 const ACTIONS: Item[] = [
-  { label: 'Connect your WhatsApp number', to: '/app/onboarding', group: 'Do something', keys: 'setup meta phone number connect signup' },
   { label: 'Send a broadcast', to: '/app/broadcasts?new=1', group: 'Do something', keys: 'campaign blast offer sale message many' },
   { label: 'Create a message template', to: '/app/templates', group: 'Do something', keys: 'template approval meta new' },
   { label: 'Import contacts from a CSV', to: '/app/contacts', group: 'Do something', keys: 'upload excel csv customers leads' },
@@ -16,8 +16,8 @@ const ACTIONS: Item[] = [
   { label: 'Add a product', to: '/app/commerce', group: 'Do something', keys: 'catalog item price stock shop' },
   { label: 'Set booking hours', to: '/app/bookings', group: 'Do something', keys: 'appointment slot calendar timing' },
   { label: 'Turn on an auto follow-up', to: '/app/automations', group: 'Do something', keys: 'automation welcome away cart reminder drip' },
-  { label: 'Teach the AI agent', to: '/app/settings', group: 'Do something', keys: 'ai faq knowledge answers openai gemini' },
-  { label: 'Invite a teammate', to: '/app/settings', group: 'Do something', keys: 'team staff agent member user' },
+  { label: 'Teach the AI agent', to: '/app/settings?tab=ai', group: 'Do something', keys: 'ai faq knowledge answers openai gemini' },
+  { label: 'Invite a teammate', to: '/app/settings?tab=team', group: 'Do something', keys: 'team staff agent member user' },
   { label: 'Create an API key', to: '/app/developers', group: 'Do something', keys: 'developer api key token webhook' },
 ]
 
@@ -27,14 +27,21 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   const input = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLUListElement>(null)
   const nav = useNavigate()
+  const { primary, loading, error } = useWhatsApp()
+  const needsSetup = !loading && !error && !primary
 
   const items = useMemo(() => {
     const pages: Item[] = groups.flatMap((g) => g.items.map((it) => ({ label: it.label, to: it.to, group: 'Pages', keys: g.label })))
-    const all = [...pages, ...ACTIONS]
+    const accountAction = {
+      label: needsSetup ? 'Connect your WhatsApp number' : 'Manage WhatsApp numbers',
+      to: needsSetup ? '/app/onboarding' : '/app/settings',
+      group: 'Do something', keys: 'setup meta phone number connect signup',
+    }
+    const all = [...pages, accountAction, ...ACTIONS]
     const words = q.toLowerCase().split(/\s+/).filter(Boolean)
     if (!words.length) return all
     return all.filter((it) => words.every((w) => `${it.label} ${it.keys}`.toLowerCase().includes(w)))
-  }, [q])
+  }, [q, needsSetup])
 
   useEffect(() => {
     if (!open) return

@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { demoOrg } from './demo-data'
 import { setCurrentOrg } from './store'
 import { isSupabaseConfigured, supabase } from './supabase'
@@ -11,6 +11,8 @@ interface AuthState {
   org: Organization | null
   loading: boolean
   demo: boolean
+  recovering: boolean
+  finishRecovery: (password: string) => Promise<void>
   signIn: (email: string, password: string) => Promise<void>
   signUp: (input: { name: string; email: string; password: string; business: string; phone: string }) => Promise<{ needsConfirm: boolean }>
   signInWithGoogle: () => Promise<void>
@@ -31,35 +33,75 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [org, setOrg] = useState<Organization | null>(isSupabaseConfigured ? null : demoOrg)
   const [loading, setLoading] = useState(isSupabaseConfigured)
 
-  const loadOrg = useCallback(async (u: AppUser, businessName?: string) => {
-    if (!supabase) return
-    const { data } = await supabase.from('org_members').select('organizations(*)').eq('user_id', u.id).limit(1).maybeSingle()
-    let o = (data?.organizations ?? null) as Organization | null
-    if (!o) {
-      const { data: created, error } = await supabase.rpc('create_organization', { org_name: businessName || `${u.name}'s business` })
-      if (error) throw error
-      o = created as Organization
-    }
-    setOrg(o)
-    setCurrentOrg(o.id)
-  }, [])
+  const [recovering, setRecovering] = useState(false)
 
   useEffect(() => {
-    if (!supabase) { setCurrentOrg(demoOrg.id); return }
-    const apply = async (session: Awaited<ReturnType<NonNullable<typeof supabase>['auth']['getSession']>>['data']['session']) => {
-      if (!session) { setUser(null); setOrg(null); setCurrentOrg(null); setLoading(false); return }
-      const meta = session.user.user_metadata ?? {}
-      const u: AppUser = { id: session.user.id, email: session.user.email ?? '', name: meta.full_name ?? meta.name ?? session.user.email?.split('@')[0] ?? 'there' }
-      setUser(u)
-      try { await loadOrg(u, meta.business_name) } finally { setLoading(false) }
+    const client = supabase
+    if (!client) { setCurrentOrg(demoOrg.id); return }
+
+    let activeUser: string | null = null
+    let generation = 0
+    async function loadWorkspace(u: AppUser, business: string | undefined, request: number) {
+      const { data, error } = await client!.from('org_members').select('organizations(*)').eq('user_id', u.id).limit(1).maybeSingle()
+      if (request !== generation) return
+      if (error) throw error
+      let workspace = data?.organizations as Organization | undefined
+      // A failed lookup or an unreadable existing membership must never create a new workspace.
+      if (!data) {
+        const created = await client!.rpc('create_organization', { org_name: business || `${u.name}'s business` })
+        if (created.error) throw created.error
+        workspace = created.data as Organization
+      }
+      if (request !== generation) return
+      if (!workspace?.id) throw new Error('Could not load your workspace')
+      setCurrentOrg(workspace.id)
+      setOrg(workspace)
+      setLoading(false)
     }
-    supabase.auth.getSession().then(({ data }) => apply(data.session))
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, session) => { void apply(session) })
-    return () => sub.subscription.unsubscribe()
-  }, [loadOrg])
+
+    // INITIAL_SESSION covers page loads. Repeated sign-in events for the same user
+    // (including tab focus) must not run the workspace creation flow twice.
+    const { data: sub } = client.auth.onAuthStateChange((event, session) => {
+      if (!session) {
+        generation++
+        activeUser = null
+        setRecovering(false)
+        setUser(null)
+        setOrg(null)
+        setCurrentOrg(null)
+        setLoading(false)
+        return
+      }
+      if (event === 'PASSWORD_RECOVERY') setRecovering(true)
+      if (activeUser === session.user.id) return
+      if (event !== 'PASSWORD_RECOVERY') setRecovering(false)
+      const meta = session.user.user_metadata ?? {}
+      const u = { id: session.user.id, email: session.user.email ?? '', name: meta.full_name ?? meta.name ?? session.user.email?.split('@')[0] ?? 'there' }
+      activeUser = u.id
+      const request = ++generation
+      setLoading(true)
+      setOrg(null)
+      setCurrentOrg(null)
+      setUser(u)
+      // Defer Supabase queries until the auth event has released its session lock.
+      queueMicrotask(() => {
+        if (request !== generation) return
+        void loadWorkspace(u, meta.business_name, request).catch(() => {
+          if (request === generation) { activeUser = null; setLoading(false) }
+        })
+      })
+    })
+    return () => { generation++; sub.subscription.unsubscribe() }
+  }, [])
 
   const value: AuthState = {
-    user, org, loading, demo: !isSupabaseConfigured,
+    user, org, loading, demo: !isSupabaseConfigured, recovering,
+    async finishRecovery(password) {
+      if (!supabase || !recovering) throw new Error('Open the link in your password reset email first.')
+      const { error } = await supabase.auth.updateUser({ password })
+      if (error) throw error
+      setRecovering(false)
+    },
     async signIn(email, password) {
       if (supabase) {
         const { error } = await supabase.auth.signInWithPassword({ email, password })
@@ -96,14 +138,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (error) throw error
     },
     async signOut() {
-      if (supabase) await supabase.auth.signOut()
+      if (supabase) {
+        const { error } = await supabase.auth.signOut()
+        if (error) throw error
+      }
       try { localStorage.removeItem(DEMO_KEY) } catch { /* ignore */ }
       setUser(null)
     },
     async updateOrg(patch) {
       if (!org) return
       if (supabase) {
-        const { error } = await supabase.from('organizations').update(patch).eq('id', org.id)
+        const { error } = await supabase.from('organizations').update(patch).eq('id', org.id).select('id').single()
         if (error) throw error
       }
       setOrg({ ...org, ...patch })

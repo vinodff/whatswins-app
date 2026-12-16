@@ -265,6 +265,8 @@ function fakeGraph(req, res, url, body) {
   if (/\/flows$/.test(path) && req.method === 'POST') return send(res, 200, { id: 'FLOW' + (++wamid), success: true, validation_errors: [] })
   if (/\/subscribed_apps$/.test(path)) return send(res, 200, { success: true })
   if (/\/register$/.test(path)) return send(res, 200, { success: true })
+  if (path === '/WABA_MULTI/phone_numbers') return send(res, 200, { data: [{ id: 'PNID_FIRST' }, { id: 'PNID_SECOND' }] })
+  if (path === '/WABA_PAGED/phone_numbers') return send(res, 200, { data: [{ id: 'PNID_FIRST' }], paging: { next: 'page2' } })
   if (/\/phone_numbers$/.test(path) && req.method === 'GET') return send(res, 200, { data: [{ id: 'PNID_LOOKUP', display_phone_number: '+91 80192 38515' }] })
   if (/\/smb_app_data$/.test(path) && req.method === 'POST') return send(res, 200, { messaging_product: 'whatsapp', request_id: 'REQ_' + parsed?.sync_type })
   if (/\/events$/.test(path)) return send(res, 200, { events_received: 1 })

@@ -46,7 +46,7 @@ export function Lines({ labels, series, height = 220 }: { labels: string[]; seri
   const max = Math.max(1, ...series.flatMap((s) => s.values)) * 1.1
   const x = (i: number) => pad.l + (i / Math.max(1, labels.length - 1)) * (w - pad.l - pad.r)
   const y = (v: number) => pad.t + (1 - v / max) * (height - pad.t - pad.b)
-  const ticks = [0, 0.5, 1].map((f) => Math.round(max * f))
+  const ticks = [...new Set([0, 0.5, 1].map((f) => Math.round(max * f)))]
   const narrow = w < 420
   return (
     <div ref={ref}>
@@ -58,7 +58,7 @@ export function Lines({ labels, series, height = 220 }: { labels: string[]; seri
           </g>
         ))}
         {labels.map((l, i) => (!narrow || i % 2 === 0) && <text key={l + i} x={x(i)} y={height - 6} textAnchor={i === labels.length - 1 ? 'end' : i === 0 ? 'start' : 'middle'} fontSize="11" fill="#5f5f58">{l}</text>)}
-        {series.map((s) => (
+        {series.filter((s) => s.values.length > 0).map((s) => (
           <g key={s.name}>
             <polyline fill="none" stroke={s.color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" points={s.values.map((v, i) => `${x(i)},${y(v)}`).join(' ')} />
             <circle cx={x(s.values.length - 1)} cy={y(s.values[s.values.length - 1])} r="4" fill={s.color} />

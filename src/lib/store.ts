@@ -14,7 +14,11 @@ export const uid = () => (globalThis.crypto?.randomUUID?.() ?? Math.random().toS
 const nowIso = () => new Date().toISOString()
 
 let currentOrgId: string | null = null
-export const setCurrentOrg = (id: string | null) => { currentOrgId = id }
+export function setCurrentOrg(id: string | null) {
+  if (id === currentOrgId) return
+  currentOrgId = id
+  if (supabase) listeners.forEach((_, table) => notify(table))
+}
 export const getCurrentOrg = () => currentOrgId
 
 // ---------- demo store ----------
@@ -33,9 +37,14 @@ let demo: DemoData = loadDemo()
 const listeners = new Map<TableName, Set<() => void>>()
 const versions = new Map<TableName, number>()
 
-function emit(table: TableName) {
+// Realtime only covers some tables. Invalidate every mounted reader after our own writes too.
+function notify(table: TableName) {
   versions.set(table, (versions.get(table) ?? 0) + 1)
   listeners.get(table)?.forEach((l) => l())
+}
+
+function emit(table: TableName) {
+  notify(table)
   try { localStorage.setItem(LS_KEY, JSON.stringify(demo)) } catch { /* ignore */ }
 }
 
@@ -44,7 +53,7 @@ export function resetDemo() {
   ;(Object.keys(demo) as TableName[]).forEach(emit)
 }
 
-function subscribeDemo(table: TableName, cb: () => void) {
+function subscribe(table: TableName, cb: () => void) {
   if (!listeners.has(table)) listeners.set(table, new Set())
   listeners.get(table)!.add(cb)
   return () => { listeners.get(table)!.delete(cb) }
@@ -59,6 +68,7 @@ export const db = {
     if (supabase) {
       const { data, error } = await supabase.from(table).insert({ ...full, org_id: currentOrgId }).select().single()
       if (error) throw error
+      notify(table)
       return data as Row<T>
     }
     ;(demo[table] as Row<T>[]).unshift(full)
@@ -67,8 +77,9 @@ export const db = {
   },
   async update<T extends TableName>(table: T, id: string, patch: Partial<Row<T>>): Promise<void> {
     if (supabase) {
-      const { error } = await supabase.from(table).update(patch as never).eq('id', id)
+      const { error } = await supabase.from(table).update(patch as never).eq('org_id', currentOrgId).eq('id', id).select('id').single()
       if (error) throw error
+      notify(table)
       return
     }
     demo[table] = (demo[table] as Row<T>[]).map((r) => (r.id === id ? { ...r, ...patch } : r)) as DemoData[T]
@@ -76,8 +87,9 @@ export const db = {
   },
   async remove<T extends TableName>(table: T, id: string): Promise<void> {
     if (supabase) {
-      const { error } = await supabase.from(table).delete().eq('id', id)
+      const { error } = await supabase.from(table).delete().eq('org_id', currentOrgId).eq('id', id).select('id').single()
       if (error) throw error
+      notify(table)
       return
     }
     demo[table] = (demo[table] as Row<T>[]).filter((r) => r.id !== id) as DemoData[T]
@@ -94,46 +106,49 @@ export interface UseTable<T extends TableName> {
 }
 
 export function useTable<T extends TableName>(table: T, filter?: { column: keyof Row<T> & string; value: string }): UseTable<T> {
-  const fKey = filter ? `${filter.column}=${filter.value}` : ''
-
-  // demo branch
-  const demoVersion = useSyncExternalStore(
-    (cb) => subscribeDemo(table, cb),
+  const column = filter?.column
+  const value = filter?.value
+  const version = useSyncExternalStore(
+    useCallback((cb) => subscribe(table, cb), [table]),
     () => versions.get(table) ?? 0,
   )
   const demoRows = useMemo(() => {
-    void demoVersion
+    void version
     const all = demo[table] as Row<T>[]
-    return filter ? all.filter((r) => String((r as unknown as Record<string, unknown>)[filter.column]) === filter.value) : all
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [table, fKey, demoVersion])
+    return column ? all.filter((r) => String(r[column]) === value) : all
+  }, [table, column, value, version])
 
   // supabase branch
-  const [remote, setRemote] = useState<Row<T>[]>([])
-  const [loading, setLoading] = useState(isSupabaseConfigured)
-  const [error, setError] = useState<string | null>(null)
+  const orgId = currentOrgId
+  const key = JSON.stringify([orgId, table, column, value])
+  const [remote, setRemote] = useState<{ key: string; version: number; tick: number; rows: Row<T>[]; error: string | null }>()
   const [tick, setTick] = useState(0)
   const refresh = useCallback(() => setTick((t) => t + 1), [])
 
   useEffect(() => {
-    if (!supabase) return
-    let cancelled = false
-    setLoading(true)
-    let q = supabase.from(table).select('*').order('created_at', { ascending: table === 'messages' })
-    if (filter) q = q.eq(filter.column as never, filter.value as never)
+    if (!supabase || !orgId) return
+    const controller = new AbortController()
+    let q = supabase.from(table).select('*').eq('org_id', orgId).order('created_at', { ascending: table === 'messages' }).abortSignal(controller.signal)
+    if (column) q = q.eq(column as never, value as never)
     q.then(({ data, error }) => {
-      if (cancelled) return
-      if (error) setError(error.message)
-      else { setRemote((data ?? []) as Row<T>[]); setError(null) }
-      setLoading(false)
+      if (controller.signal.aborted) return
+      setRemote((previous) => ({
+        key, version, tick, error: error?.message ?? null,
+        rows: error && previous?.key === key ? previous.rows : (data ?? []) as Row<T>[],
+      }))
     })
+    return () => controller.abort()
+  }, [key, orgId, table, column, value, version, tick])
+
+  // Keep the subscription alive while a refetch is in flight.
+  useEffect(() => {
+    if (!supabase || !orgId) return
     const channel = supabase
-      .channel(`rt-${table}-${fKey}-${uid()}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table, ...(filter ? { filter: `${filter.column}=eq.${filter.value}` } : {}) }, () => setTick((t) => t + 1))
+      .channel(`rt-${table}-${uid()}`)
+      .on('postgres_changes', { event: '*', schema: 'public', table, filter: column ? `${column}=eq.${value}` : `org_id=eq.${orgId}` }, refresh)
       .subscribe()
-    return () => { cancelled = true; supabase!.removeChannel(channel) }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [table, fKey, tick])
+    return () => { void supabase!.removeChannel(channel) }
+  }, [orgId, table, column, value, refresh])
 
   if (!isSupabaseConfigured) {
     const sorted = table === 'messages'
@@ -141,11 +156,28 @@ export function useTable<T extends TableName>(table: T, filter?: { column: keyof
       : demoRows
     return { rows: sorted, loading: false, error: null, refresh }
   }
-  return { rows: remote, loading, error, refresh }
+  // Never render another chat/workspace's rows or treat pre-signup data as a confirmed empty account.
+  const result = remote?.key === key ? remote : undefined
+  const pending = !result || result.version !== version || result.tick !== tick
+  const loading = !result || (pending && (table === 'wa_accounts' || !!result.error))
+  return { rows: result?.rows ?? [], loading, error: pending ? null : result.error, refresh }
 }
 
 // ---------- domain actions ----------
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+const changedTables: Record<string, TableName[]> = {
+  'wa-onboard': ['wa_accounts'],
+  'wa-send': ['messages', 'conversations'],
+  'wa-templates': ['templates'],
+  'campaign-run': ['campaigns'],
+  'forms-publish': ['forms'],
+  'integrations-connect': ['integrations'],
+  'api-keys': ['api_keys'],
+  'team-invite': ['team_members'],
+  'webhooks-test': ['webhook_endpoints'],
+  payments: ['orders', 'messages', 'conversations'],
+}
 
 /** Call a ConvoWins Edge Function and turn its error body into a readable Error. */
 export async function invoke<T = any>(name: string, body: unknown): Promise<T> {
@@ -157,6 +189,9 @@ export async function invoke<T = any>(name: string, body: unknown): Promise<T> {
       msg = (typeof j?.error === 'string' ? j.error : j?.error?.message) ?? msg
     } catch { /* keep the generic message */ }
     throw new Error(msg)
+  }
+  if (name !== 'integrations-connect' || (body as { action?: string })?.action !== 'info') {
+    if (!data?.error || name === 'webhooks-test') changedTables[name]?.forEach(notify)
   }
   if (data?.error) throw new Error(typeof data.error === 'string' ? data.error : data.error.message)
   return data as T

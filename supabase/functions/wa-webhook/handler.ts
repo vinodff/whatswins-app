@@ -15,13 +15,8 @@ export async function processPayload(payload: Row) {
         if (change.field === 'message_template_status_update') await templateStatus(db, v)
         else if (change.field === 'phone_number_quality_update') {
           await db.from('wa_accounts').update({ messaging_tier: v.current_limit ? String(v.current_limit).replace('TIER_', '') + ' / day' : undefined }).eq('waba_id', entry.id)
-        } else if (change.field === 'user_preferences') {
-          for (const p of v.user_preferences ?? []) {
-            if (p.category === 'marketing_messages') {
-              await db.from('contacts').update({ opted_in: p.value !== 'stop', opted_out_at: p.value === 'stop' ? new Date().toISOString() : null }).eq('phone', '+' + p.wa_id)
-            }
-          }
-        } else if (change.field === 'messages' || change.field === 'smb_message_echoes') await messages(db, v, change.field === 'smb_message_echoes')
+        } else if (change.field === 'user_preferences') await userPreferences(db, entry.id, v)
+        else if (change.field === 'messages' || change.field === 'smb_message_echoes') await messages(db, v, change.field === 'smb_message_echoes')
         else if (change.field === 'history') await history(db, v)
         else if (change.field === 'smb_app_state_sync') await contactSync(db, v)
         else if (change.field === 'account_update') await accountUpdate(db, entry.id, v)
@@ -37,8 +32,35 @@ async function templateStatus(db: DB, v: Row) {
   await db.from('templates').update({ status, rejection_reason: v.reason && v.reason !== 'NONE' ? String(v.reason) : null, updated_at: new Date().toISOString() }).eq('meta_template_id', String(v.message_template_id))
 }
 
+// A number can already be subscribed at Meta while its local signup is still pending.
+async function connectedAccount(db: DB, v: Row) {
+  const phoneId = v.metadata?.phone_number_id
+  if (!phoneId) return null
+  const { data } = await db.from('wa_accounts').select('id, org_id').eq('phone_number_id', phoneId).eq('status', 'connected').maybeSingle()
+  return data
+}
+
+async function userPreferences(db: DB, wabaId: string | undefined, v: Row) {
+  const phoneId = v.metadata?.phone_number_id
+  if (!phoneId && !wabaId) return
+  // Meta can omit the sender phone ID. Only use a WABA when it identifies a single workspace.
+  let query = db.from('wa_accounts').select('org_id').eq('status', 'connected')
+  if (phoneId) query = query.eq('phone_number_id', phoneId)
+  if (wabaId) query = query.eq('waba_id', wabaId)
+  const { data: accounts } = await query
+  const orgId = accounts?.[0]?.org_id
+  if (!orgId || accounts?.some((a) => a.org_id !== orgId)) return
+  for (const p of v.user_preferences ?? []) {
+    if (p.category !== 'marketing_messages' || !/^\d+$/.test(String(p.wa_id ?? ''))) continue
+    if (p.value !== 'stop' && p.value !== 'resume') continue
+    const optedIn = p.value === 'resume'
+    await db.from('contacts').update({ opted_in: optedIn, opted_out_at: optedIn ? null : new Date().toISOString() })
+      .eq('org_id', orgId).eq('phone', '+' + p.wa_id)
+  }
+}
+
 async function messages(db: DB, v: Row, echo: boolean) {
-  const { data: acct } = await db.from('wa_accounts').select('id, org_id').eq('phone_number_id', v.metadata?.phone_number_id).maybeSingle()
+  const acct = await connectedAccount(db, v)
   if (!acct) return
   const { data: org } = await db.from('organizations').select('*').eq('id', acct.org_id).single()
 
@@ -110,7 +132,7 @@ const historyStatus: Record<string, string> = { PENDING: 'sent', SENT: 'sent', D
 
 /** Coexistence: up to 180 days of chats from the WhatsApp Business app, sent once after onboarding, in chunks. */
 async function history(db: DB, v: Row) {
-  const { data: acct } = await db.from('wa_accounts').select('id, org_id').eq('phone_number_id', v.metadata?.phone_number_id).maybeSingle()
+  const acct = await connectedAccount(db, v)
   if (!acct) return
   for (const h of v.history ?? []) {
     if (h.errors?.length) { // the business declined to share history (code 2593109) or the sync failed
@@ -146,7 +168,7 @@ async function history(db: DB, v: Row) {
 
 /** Coexistence: the WhatsApp Business app's contacts, then every later add or edit. Removals keep the CRM contact. */
 async function contactSync(db: DB, v: Row) {
-  const { data: acct } = await db.from('wa_accounts').select('org_id').eq('phone_number_id', v.metadata?.phone_number_id).maybeSingle()
+  const acct = await connectedAccount(db, v)
   if (!acct) return
   for (const s of v.state_sync ?? []) {
     const phone = String(s.contact?.phone_number ?? '').replace(/\D/g, '')

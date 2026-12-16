@@ -204,6 +204,7 @@ ok('each recipient gets their own first name', (await sentMessages()).map((c) =>
 ok('broadcast message appears in each chat', !!(await one(`select 1 from messages where author = 'Broadcast: Bridal preview'`)))
 const rec = await one(`select wa_message_id, contact_id from campaign_recipients where campaign_id = $1 and status = 'sent' and phone = '+919000044444'`, [camp.id])
 await statuses([{ id: rec.wa_message_id, status: 'read', timestamp: '5' }])
+ok('broadcast delivery status reaches the inbox message', (await one('select status from messages where wa_message_id = $1', [rec.wa_message_id]))?.status === 'read')
 await inbound('919000044444', { type: 'text', text: { body: 'Interested!' } }, 'Divya')
 await tick()
 cs = await one(`select * from campaigns where id = $1`, [camp.id])
@@ -216,6 +217,27 @@ ok('Google Sheet audience: rows become contacts and columns fill variables', she
 const sched = (await rest('campaigns', { body: { org_id: O, name: 'Scheduled', template_id: festive, audience_type: 'tags', audience_tags: ['Nobody'], status: 'scheduled', scheduled_at: new Date(Date.now() - 1000).toISOString(), variables: {} }, token: tA, headers: { prefer: 'return=representation' } })).data[0]
 await tick()
 ok('scheduled broadcast is picked up by the minute tick', (await one(`select status from campaigns where id = $1`, [sched.id])).status === 'completed')
+await resetCalls()
+const importedCampaign = async () => (await one("insert into campaigns(org_id, name, template_id, audience_type, audience_tags, retry_failed) values ($1, 'Selected contacts', $2, 'csv', '{selected}', false) returning id", [O, festive])).id
+const emptySelection = await importedCampaign()
+await fn('campaign-run', { campaign_id: emptySelection }, tA)
+ok('empty selections never expand to every contact', !(await sentMessages()).length && (await one('select status from campaigns where id = $1', [emptySelection])).status === 'failed')
+const selectedCampaign = await importedCampaign()
+await q("insert into campaign_recipients(org_id, campaign_id, contact_id, phone) select org_id, $2, id, phone from contacts where org_id = $1 and phone in ('+919000044444', '+919000055555')", [O, selectedCampaign])
+await fn('campaign-run', { campaign_id: selectedCampaign }, tA)
+const selectedSends = await sentMessages()
+ok('selected broadcast sends only to the opted-in selection', selectedSends.length === 1 && selectedSends[0].body.to === '919000044444')
+ok('starting a completed broadcast twice is rejected', (await fn('campaign-run', { campaign_id: selectedCampaign }, tA)).status === 409)
+
+const concurrentCampaign = await importedCampaign()
+await q("insert into campaign_recipients(org_id, campaign_id, contact_id, phone) select org_id, $2, id, phone from contacts where org_id = $1 and phone = '+919000044444'", [O, concurrentCampaign])
+await q("update campaigns set status='sending', stats = stats || jsonb_build_object('dispatchUntil', $2::bigint) where id = $1", [concurrentCampaign, Date.now() + 120000])
+await resetCalls()
+await tick()
+ok('a scheduler tick skips a campaign claimed by another worker', !(await sentMessages()).length)
+await q("update campaigns set stats = stats || '{\"dispatchUntil\": 1}'::jsonb where id = $1", [concurrentCampaign])
+await Promise.all([tick(), tick()])
+ok('overlapping scheduler ticks resume an expired campaign once', (await sentMessages()).length === 1 && (await one('select status from campaigns where id = $1', [concurrentCampaign])).status === 'completed')
 
 section('Payments, follow-ups and Conversions API')
 await resetCalls()
@@ -345,6 +367,17 @@ ok('invite emails the teammate and links them to the workspace', inv.data.invite
 ok('agents cannot invite others', (await fn('team-invite', { email: 'x@a.test' }, jwt({ role: 'authenticated', sub: agentUser.id }))).status === 403)
 await q(`update organizations set seats = 2 where id = $1`, [O])
 ok('seat limit enforced', (await fn('team-invite', { email: 'third@a.test' }, tA)).data.error?.includes('Upgrade'))
+const teammate = await one('select id from team_members where org_id = $1 and user_id = $2', [O, agentUser.id])
+const teamChange = (action, member_id, role, token = tA) => fn('team-invite', { action, member_id, role }, token)
+ok('team changes cannot remove the owner', (await teamChange('remove', owner.id)).status === 403)
+ok('agents cannot promote themselves', (await teamChange('set_role', teammate.id, 'admin', jwt({ role: 'authenticated', sub: agentUser.id }))).status === 403)
+ok('another workspace cannot remove a teammate', (await teamChange('remove', teammate.id, undefined, tB)).status === 404)
+const promoted = await teamChange('set_role', teammate.id, 'admin')
+ok('team role changes also update effective access', promoted.data.updated && !!(await one("select 1 from team_members t join org_members m using (org_id, user_id) where t.id = $1 and m.role = 'admin' and t.role = 'admin'", [teammate.id])))
+const removed = await teamChange('remove', teammate.id)
+ok('team removal revokes access and removes the roster entry', removed.data.updated && !(await one('select 1 from org_members where org_id = $1 and user_id = $2', [O, agentUser.id])) && !(await one('select 1 from team_members where id = $1', [teammate.id])))
+const orphan = await one("insert into team_members (user_id, org_id, email, name, role, status) values ($1, $2, 'stale@example.test', 'Stale roster', 'agent', 'active') returning id", [agentUser.id, O])
+ok('removing a stale roster entry can be retried after access is already revoked', (await teamChange('remove', orphan.id)).data.updated && !(await one('select 1 from team_members where id = $1', [orphan.id])))
 const bo = await fn('billing', { action: 'create_order', plan: 'growth', billing: 'monthly' }, tA)
 ok('plan checkout order charges the plan price with no GST added', bo.data.amount === 299900 && bo.data.gst === 0 && bo.data.key_id === 'rzp_test_platform', JSON.stringify(bo.data))
 ok('forged payment signature is refused', (await fn('billing', { action: 'verify', razorpay_order_id: bo.data.order_id, razorpay_payment_id: 'pay_1', razorpay_signature: 'x' }, tA)).status === 400)
@@ -582,6 +615,81 @@ const raceAt = new Date(`${day}T12:00:00+05:30`).toISOString(), raceEnd = new Da
 const both = await Promise.all([1, 2].map(() => rest('appointments', { body: { org_id: O, starts_at: raceAt, ends_at: raceEnd, status: 'confirmed' }, token: tA })))
 ok('two people booking the same time at once: exactly one wins', both.filter((r) => r.status < 300).length === 1 && (await one(`select count(*)::int n from appointments where org_id = $1 and starts_at = $2 and status in ('requested','confirmed')`, [O, raceAt])).n === 1)
 ok('unknown route returns 404', (await call('/functions/v1/whatswins/nope', {})).status === 404)
+
+section('WhatsApp signup recovery and workspace ownership')
+const signup = (code, phone, user, overrides = {}) => fn('wa-onboard', {
+  code, waba_id: 'WABA_' + phone, phone_number_id: phone, coexistence: true, ...overrides,
+}, user)
+const connectedNumber = (phone) => one(`select id, org_id, status, waba_id, public.wa_token(id) as token from wa_accounts where phone_number_id = $1`, [phone])
+for (const waba_id of ['WABA_MULTI', 'WABA_PAGED']) {
+  await resetCalls()
+  const ambiguous = await fn('wa-onboard', { code: 'CHOOSE', waba_id, coexistence: true }, tA)
+  ok(`signup asks which number to use when Meta returns multiple candidates (${waba_id})`,
+    ambiguous.status === 400 && /select.*number/i.test(ambiguous.data.error) && !(await connectedNumber('PNID_FIRST')) && !(await metaCalls()).some((c) => c.method === 'POST'))
+}
+async function checkInactiveNumber(state, waba, phoneId, customer) {
+  const metadata = { phone_number_id: phoneId }
+  const message = { from: customer, type: 'text', text: { body: 'Hi' } }
+  const changes = [
+    { field: 'messages', value: { metadata, messages: [{ ...message, id: 'wamid.in.' + state }] } },
+    { field: 'smb_message_echoes', value: { metadata, message_echoes: [{ ...message, to: customer, id: 'wamid.echo.' + state }] } },
+    { field: 'history', value: { metadata, history: [{ threads: [{ id: customer, messages: [{ ...message, id: 'wamid.history.' + state }] }] }] } },
+    { field: 'smb_app_state_sync', value: { metadata, state_sync: [{ type: 'contact', action: 'add', contact: { phone_number: customer } }] } },
+  ]
+  const res = await metaWebhook({ object: 'whatsapp_business_account', entry: [{ id: waba, changes }] })
+  ok(`${state} numbers ignore live messages, echoes, history and contact imports`,
+    res.status === 200 && !(await one(`select 1 from contacts where phone = $1`, ['+' + customer])) && !(await sentMessages()).length)
+}
+// Simulate an unavailable Vault for one test token, with real Postgres rollback inside store_wa_token.
+await q(`alter table vault.secrets add constraint simulate_vault_failure check (secret <> 'BUSINESS_TOKEN_VAULT_ERROR')`)
+await resetCalls()
+const rejected = await signup('VAULT_ERROR', 'PNID_PENDING', tA)
+const pending = await connectedNumber('PNID_PENDING')
+ok('a failed token write leaves a new number pending and reports failure', rejected.status >= 400 && !rejected.data.connected && pending?.status === 'pending' && !pending.token)
+ok('a failed connection does not start a one-time history sync', !(await metaCalls()).some((c) => c.path.endsWith('/smb_app_data')))
+await checkInactiveNumber('pending', 'WABA_PNID_PENDING', 'PNID_PENDING', '919811109991')
+await checkInactiveNumber('disconnected', 'WABA_LOOK', 'PNID_LOOKUP', '919811109992')
+const recovered = await signup('RECOVERED', 'PNID_PENDING', tA)
+const active = await connectedNumber('PNID_PENDING')
+ok('retry activates the same number after its token is saved', recovered.data.connected && active?.id === pending?.id && active?.status === 'connected' && active.token === 'BUSINESS_TOKEN_RECOVERED')
+const reconnect = await signup('VAULT_ERROR', 'PNID_PENDING', tA, { waba_id: 'WABA_CHANGED' })
+const afterFailure = await connectedNumber('PNID_PENDING')
+ok('a failed reconnect preserves the working number and token', reconnect.status >= 400 && !reconnect.data.connected && afterFailure?.status === 'connected' && afterFailure.waba_id === active.waba_id && afterFailure.token === active.token)
+await resetCalls()
+const differentWorkspace = await signup('OTHER_WORKSPACE', 'PNID_PENDING', tB, { coexistence: false })
+const unchanged = await connectedNumber('PNID_PENDING')
+ok('a second workspace cannot claim a connected number', differentWorkspace.status === 409 && unchanged.org_id === O && unchanged.token === active.token)
+ok('a conflicting signup does not subscribe or register the number with Meta', !(await metaCalls()).some((c) => c.method === 'POST'))
+const contenders = await Promise.all([signup('RACE_A', 'PNID_RACE', tA), signup('RACE_B', 'PNID_RACE', tB)])
+const winner = await connectedNumber('PNID_RACE')
+const aWon = contenders[0].data.connected
+ok('concurrent signups keep the winning workspace and its own token', contenders.filter((r) => r.data.connected).length === 1 && contenders.some((r) => r.status === 409)
+  && winner?.org_id === (aWon ? O : orgB.id) && winner.token === (aWon ? 'BUSINESS_TOKEN_RACE_A' : 'BUSINESS_TOKEN_RACE_B'))
+
+section('Workspace-specific marketing consent')
+const sharedCustomer = '919811109993'
+await q(`insert into contacts (org_id, phone, name, opted_in) values ($1, $3, 'A', true), ($2, $3, 'B', true)`, [O, orgB.id, '+' + sharedCustomer])
+const preference = (id, phoneId, value) => metaWebhook({ object: 'whatsapp_business_account', entry: [{ id, changes: [
+  { field: 'user_preferences', value: { metadata: { phone_number_id: phoneId }, user_preferences: [{ category: 'marketing_messages', wa_id: sharedCustomer, value }] } },
+] }] })
+const consent = (org) => one(`select opted_in, opted_out_at from contacts where org_id = $1 and phone = $2`, [org, '+' + sharedCustomer])
+await preference('WABA_A', 'PNID_A', 'stop')
+const stopped = await consent(O)
+ok('a stop event only opts out the customer in the sending workspace', !stopped.opted_in && !!stopped.opted_out_at && (await consent(orgB.id)).opted_in)
+await preference('WABA_A', 'PNID_A', 'unknown')
+ok('unknown preference actions never opt customers back in', !(await consent(O)).opted_in)
+await preference('WABA_A', undefined, 'resume')
+const resumed = await consent(O)
+ok('an unambiguous WABA can resume marketing when the sender phone ID is omitted', resumed.opted_in && resumed.opted_out_at === null)
+await preference('WABA_A', 'PNID_UNKNOWN', 'stop')
+await preference('WABA_LOOK', 'PNID_LOOKUP', 'stop')
+await preference(undefined, undefined, 'stop')
+ok('unknown, disconnected or missing senders cannot update consent', (await consent(O)).opted_in && (await consent(orgB.id)).opted_in)
+await q(`insert into wa_accounts (org_id, display_name, phone, waba_id, phone_number_id) values ($1, 'Other Co', '+919811109994', 'WABA_A', 'PNID_OTHER')`, [orgB.id])
+await preference('WABA_A', undefined, 'stop')
+ok('ambiguous WABA-only consent events are ignored', (await consent(O)).opted_in && (await consent(orgB.id)).opted_in)
+await preference('WABA_A', 'PNID_OTHER', 'stop')
+ok('an explicit sender disambiguates two workspaces sharing a WABA', (await consent(O)).opted_in && !(await consent(orgB.id)).opted_in)
 
 console.log(`\n${pass} passed, ${fail} failed`)
 if (fail) console.log('Failed:\n - ' + failures.join('\n - '))

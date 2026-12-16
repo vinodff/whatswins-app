@@ -386,7 +386,7 @@ button.dv-chip:hover:not(:disabled) { background: #157a4a; color: #fff; }
 .dv-dark .dv-seg .track { background: rgb(255 255 255 / .22); }
 .dv-dark .dv-seg .track > i { background: var(--color-lime); }
 @keyframes dv-fill { to { transform: scaleX(1); } }
-@keyframes dv-cap { from { opacity: 0; transform: translateY(10px); filter: blur(3px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes dv-cap { from { transform: translateY(10px); } to { transform: none; } }
 
 /* laptop */
 .dv-laptop-wrap { container-type: inline-size; width: 100%; }

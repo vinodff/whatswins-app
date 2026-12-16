@@ -15,10 +15,15 @@ export default function Analytics() {
   const { rows: flows } = useTable('flows')
   const { rows: orders } = useTable('orders')
   const { rows: contacts } = useTable('contacts')
-  const done = campaigns.filter((c) => c.stats.sent > 0)
-  const { data: st, live } = useAnalytics(Number(range))
-  const revWeeks = live && st ? st.revenue_by_week : weeks.map((w, i) => ({ week: w, orders: [32, 41, 38, 52, 47, 63, 71, 88][i] * 1000, links: [8, 12, 9, 15, 14, 19, 22, 27][i] * 1000 }))
-  const teamRows = live && st ? st.team : team.filter((t) => t.status === 'active').map((t, i) => ({ name: t.name, open: t.open_chats, first_reply_minutes: [3, 4, 6][i % 3], resolved: [48, 121, 87][i % 3] }))
+  const { data: st, live, error } = useAnalytics(Number(range))
+  const [openedAt] = useState(() => Date.now())
+  const since = openedAt - Number(range) * 86400000
+  const done = campaigns.filter((c) => c.stats.sent > 0 && (!live || Date.parse(c.created_at) >= since))
+  const sent = live ? st?.broadcast?.sent : done.reduce((n, c) => n + c.stats.sent, 0)
+  const replied = live ? st?.broadcast?.replied : done.reduce((n, c) => n + c.stats.replied, 0)
+  const revenue = live ? st?.revenue : orders.reduce((n, o) => n + (o.status === 'cancelled' || o.status === 'pending' ? 0 : o.total), 0)
+  const revWeeks = live ? st?.revenue_by_week ?? [] : weeks.map((w, i) => ({ week: w, orders: [32, 41, 38, 52, 47, 63, 71, 88][i] * 1000, links: [8, 12, 9, 15, 14, 19, 22, 27][i] * 1000 }))
+  const teamRows = live ? st?.team ?? [] : team.filter((t) => t.status === 'active').map((t, i) => ({ name: t.name, open: t.open_chats, first_reply_minutes: [3, 4, 6][i % 3], resolved: [48, 121, 87][i % 3] }))
   const sources = Object.entries(contacts.reduce<Record<string, number>>((a, c) => ({ ...a, [c.source]: (a[c.source] ?? 0) + 1 }), {})).sort((a, b) => b[1] - a[1]).slice(0, 6)
 
   function exportCsv() {
@@ -27,9 +32,9 @@ export default function Analytics() {
       ['Metric', 'Value'],
       ['Median first reply (minutes)', live ? st?.first_reply_minutes ?? '' : 4],
       ['Chats resolved', live ? st?.resolved ?? 0 : 312],
-      ['Broadcasts sent', done.reduce((a, c) => a + c.stats.sent, 0)],
-      ['Broadcast replies', done.reduce((a, c) => a + c.stats.replied, 0)],
-      ['Order revenue (INR)', orders.reduce((a, o) => a + (o.status === 'cancelled' ? 0 : o.total), 0)], [],
+      ['Broadcasts sent', sent],
+      ['Broadcast replies', replied],
+      ['Order revenue (INR)', revenue], [],
       ['Team member', 'Open chats', 'Resolved', 'Median first reply (min)'], ...teamRows.map((t) => [t.name, t.open, t.resolved, t.first_reply_minutes ?? '']), [],
       ['Contact source', 'Contacts'], ...sources]
     const blob = new Blob([lines.map((r) => r.map(esc).join(',')).join('\n')], { type: 'text/csv' })
@@ -40,17 +45,18 @@ export default function Analytics() {
 
   return (
     <div className="mx-auto max-w-[1200px]">
-      <PageHeader title="Analytics" sub="How broadcasts, chatbots and your team turn chats into revenue." actions={<div className="flex flex-wrap items-center gap-2"><Tabs value={range} onChange={setRange} items={[{ value: '7', label: '7 days' }, { value: '30', label: '30 days' }, { value: '90', label: '90 days' }]} /><Button variant="outline" onClick={exportCsv}><Download size={16} />Export CSV</Button></div>} />
+      <PageHeader title="Analytics" sub="How broadcasts, chatbots and your team turn chats into revenue." actions={<div className="flex flex-wrap items-center gap-2"><Tabs value={range} onChange={setRange} items={[{ value: '7', label: '7 days' }, { value: '30', label: '30 days' }, { value: '90', label: '90 days' }]} /><Button variant="outline" disabled={live && !st} onClick={exportCsv}><Download size={16} />Export CSV</Button></div>} />
+      {live && !st && <p className="mb-4" role="status">{error ? 'Analytics are unavailable. We’ll retry automatically.' : 'Loading analytics…'}</p>}
       <Panel className="grid grid-cols-2 divide-line md:grid-cols-4 md:divide-x">
         <Stat label="Median first reply" value={live ? (st?.first_reply_minutes != null ? `${st.first_reply_minutes} min` : '–') : '4 min'} hint={live ? `last ${range} days` : 'Sample'} />
-        <Stat label="Chats resolved" value={live ? num(st?.resolved ?? 0) : '312'} hint={live ? `${num(st?.open ?? 0)} open now` : 'Sample'} />
-        <Stat label="Broadcast reply rate" value={pct(done.reduce((a, c) => a + c.stats.replied, 0), done.reduce((a, c) => a + c.stats.sent, 0))} />
-        <Stat label="Order revenue" value={inr(orders.reduce((a, o) => a + (o.status === 'cancelled' ? 0 : o.total), 0))} tone="up" hint={`${orders.length} orders`} />
+        <Stat label="Chats resolved" value={live ? (st ? num(st.resolved) : '–') : '312'} hint={live ? (st ? `${num(st.open)} open now` : '') : 'Sample'} />
+        <Stat label="Broadcast reply rate" value={sent == null || replied == null ? '–' : pct(replied, sent)} />
+        <Stat label="Order revenue" value={revenue == null ? '–' : inr(revenue)} tone="up" hint={live ? `last ${range} days` : `${orders.length} orders`} />
       </Panel>
       {!live && <p className="mt-2 text-sm text-ink-3">First reply, resolved chats, revenue trend and team figures are sample data in demo mode.</p>}
 
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        <Panel className="p-5"><h2 className="text-lg font-bold">Revenue from WhatsApp</h2>
+        <Panel className="p-5"><h2 className="text-lg font-bold">Revenue from WhatsApp</h2>{live && <p className="text-sm text-ink-3">Last 8 weeks</p>}
           <div className="mt-4"><Lines labels={revWeeks.map((w) => w.week)} series={[{ name: 'Orders (₹)', color: '#111111', values: revWeeks.map((w) => Number(w.orders)) }, { name: 'Payment links (₹)', color: '#2e86e8', values: revWeeks.map((w) => Number(w.links)) }]} /></div>
         </Panel>
         <Panel className="p-5"><h2 className="text-lg font-bold">Broadcast funnel</h2>

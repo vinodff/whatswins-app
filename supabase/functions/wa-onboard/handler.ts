@@ -5,7 +5,7 @@
 import { admin, callerOrg, cors, GRAPH, graph, json } from '../_shared/meta.ts'
 
 export default async function handler(req: Request): Promise<Response> {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...cors, 'X-ConvoWins-Onboarding': '2' } })
   try {
     const me = await callerOrg(req)
     if (!me) return json({ error: 'Sign in first' }, 401)
@@ -20,12 +20,43 @@ export default async function handler(req: Request): Promise<Response> {
     const tokRes = await fetch(`${GRAPH}/oauth/access_token?${q}`)
     const tok = await tokRes.json()
     if (!tokRes.ok) return json({ error: tok.error?.message ?? 'Token exchange failed' }, 400)
-    const token = tok.access_token as string
+    const token = tok.access_token
+    if (typeof token !== 'string' || !token.trim()) return json({ error: 'Meta did not return an access token. Try connecting again.' }, 400)
 
     if (!phone_number_id) {
-      const list = await graph<{ data?: { id: string }[] }>(`/${waba_id}/phone_numbers?fields=id,display_phone_number`, token)
+      const list = await graph<{ data?: { id: string }[]; paging?: { next?: string } }>(`/${waba_id}/phone_numbers?fields=id,display_phone_number`, token)
+      if ((list.data?.length ?? 0) > 1 || list.paging?.next) {
+        return json({ error: 'This WhatsApp account has multiple numbers. Restart signup and select the exact phone number to connect.' }, 400)
+      }
       phone_number_id = list.data?.[0]?.id
       if (!phone_number_id) return json({ error: 'Meta did not return a phone number for this WhatsApp account. Try again.' }, 400)
+    }
+
+    const info = await graph<{ display_phone_number: string; verified_name: string; quality_rating?: string; name_status?: string; whatsapp_business_manager_messaging_limit?: string }>(
+      `/${phone_number_id}?fields=display_phone_number,verified_name,quality_rating,name_status,whatsapp_business_manager_messaging_limit`, token)
+
+    const db = admin()
+    const { data: existing, error: lookupError } = await db.from('wa_accounts').select('id, org_id').eq('phone_number_id', phone_number_id).maybeSingle()
+    if (lookupError) return json({ error: 'Could not check the WhatsApp connection. Try again.' }, 503)
+    if (existing && existing.org_id !== me.orgId) return json({ error: 'This WhatsApp number belongs to another workspace.' }, 409)
+
+    const tier = String(info.whatsapp_business_manager_messaging_limit ?? 'TIER_250').replace('TIER_', '').replace('UNLIMITED', 'Unlimited')
+    const details = {
+      waba_id, business_id: business_id ?? null, coexistence: !!coexistence,
+      display_name: info.verified_name, phone: info.display_phone_number,
+      quality: ({ GREEN: 'green', YELLOW: 'yellow', RED: 'red' } as Record<string, string>)[info.quality_rating ?? 'GREEN'] ?? 'green',
+      messaging_tier: `${tier} / day`,
+      verified_name_status: info.name_status === 'APPROVED' ? 'approved' : 'pending',
+    }
+    // Reserve the unique phone ID before making changes at Meta. A competing insert must never move the row to another org.
+    let accountId = existing?.id
+    if (!existing) {
+      const { data: reserved, error } = await db.from('wa_accounts').insert({
+        ...details, org_id: me.orgId, phone_number_id, status: 'pending',
+      }).select('id').single()
+      if (error?.code === '23505') return json({ error: 'This number is already being connected. Check Settings before trying again.' }, 409)
+      if (error || !reserved) return json({ error: 'Could not save the WhatsApp number. Try again.' }, 503)
+      accountId = reserved.id
     }
 
     await graph(`/${waba_id}/subscribed_apps`, token, { method: 'POST' })
@@ -33,21 +64,12 @@ export default async function handler(req: Request): Promise<Response> {
       const pin = String(Math.floor(100000 + Math.random() * 900000))
       await graph(`/${phone_number_id}/register`, token, { method: 'POST', body: JSON.stringify({ messaging_product: 'whatsapp', pin }) })
     }
-    const info = await graph<{ display_phone_number: string; verified_name: string; quality_rating?: string; name_status?: string; whatsapp_business_manager_messaging_limit?: string }>(
-      `/${phone_number_id}?fields=display_phone_number,verified_name,quality_rating,name_status,whatsapp_business_manager_messaging_limit`, token)
-
-    const db = admin()
-    const tier = String(info.whatsapp_business_manager_messaging_limit ?? 'TIER_250').replace('TIER_', '').replace('UNLIMITED', 'Unlimited')
-    const { data: acct, error } = await db.from('wa_accounts').upsert({
-      org_id: me.orgId, waba_id, phone_number_id, business_id: business_id ?? null,
-      display_name: info.verified_name, phone: info.display_phone_number,
-      quality: ({ GREEN: 'green', YELLOW: 'yellow', RED: 'red' } as Record<string, string>)[info.quality_rating ?? 'GREEN'] ?? 'green',
-      messaging_tier: `${tier} / day`,
-      verified_name_status: info.name_status === 'APPROVED' ? 'approved' : 'pending',
-      status: 'connected', coexistence: !!coexistence,
-    }, { onConflict: 'phone_number_id' }).select('id').single()
-    if (error) throw error
-    await db.rpc('store_wa_token', { p_account: acct.id, p_token: token })
+    // Leave an existing connection intact until Vault accepts the replacement token.
+    const { error: tokenError } = await db.rpc('store_wa_token', { p_account: accountId, p_token: token })
+    if (tokenError) return json({ error: 'Could not save the WhatsApp access token. Try connecting again.' }, 503)
+    const { error: activationError } = await db.from('wa_accounts').update({ ...details, status: 'connected' })
+      .eq('id', accountId).eq('org_id', me.orgId).eq('phone_number_id', phone_number_id).select('id').single()
+    if (activationError) return json({ error: 'Could not finish connecting this WhatsApp number. Check Settings and try again.' }, 503)
 
     if (coexistence) {
       // Contacts first, then history. Each can run once; a failure here must not undo the connection.
@@ -61,7 +83,7 @@ export default async function handler(req: Request): Promise<Response> {
           console.error('coexistence sync failed', type, e)
         }
       }
-      await db.from('wa_accounts').update({ meta_sync: sync }).eq('id', acct.id)
+      await db.from('wa_accounts').update({ meta_sync: sync }).eq('id', accountId).eq('org_id', me.orgId)
     }
     return json({ connected: true, phone: info.display_phone_number })
   } catch (e) {

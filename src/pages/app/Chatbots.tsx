@@ -12,7 +12,7 @@ import { GuidePanel, GuideToggle } from '../../components/app/Guide'
 const kinds: Record<FlowNodeType, { label: string; icon: typeof Bot; color: string; help: string }> = {
   trigger: { label: 'Trigger', icon: MousePointerClick, color: '#000000', help: 'What starts the flow' },
   message: { label: 'Send message', icon: MessageSquareText, color: '#111111', help: 'Text, image or catalog' },
-  buttons: { label: 'Buttons', icon: ListChecks, color: '#2e86e8', help: 'Up to 3 reply buttons' },
+  buttons: { label: 'Buttons', icon: ListChecks, color: '#1d65b7', help: 'Up to 3 reply buttons' },
   question: { label: 'Ask a question', icon: CircleHelp, color: '#7a4cc2', help: 'Save the answer to a field' },
   condition: { label: 'Condition', icon: GitBranch, color: '#b4572e', help: 'Branch on tag or answer' },
   action: { label: 'Action', icon: Zap, color: '#8a6a00', help: 'Tag, update stage, call webhook' },
@@ -54,7 +54,10 @@ export function Chatbots() {
             <Panel key={f.id} className="flex flex-col p-5">
               <div className="flex items-start justify-between gap-3">
                 <Link to={`/app/chatbots/${f.id}`} className="min-w-0"><h2 className="truncate text-lg font-bold hover:underline">{f.name}</h2></Link>
-                <Toggle label={`Turn ${f.name} ${f.active ? 'off' : 'on'}`} checked={f.active} onChange={(v) => { db.update('flows', f.id, { active: v }); toast(v ? 'Flow is live' : 'Flow paused') }} />
+                <Toggle label={`Turn ${f.name} ${f.active ? 'off' : 'on'}`} checked={f.active} onChange={async (v) => {
+                  try { await db.update('flows', f.id, { active: v }); toast(v ? 'Flow is live' : 'Flow paused') }
+                  catch (e) { toast(errorText(e, 'Could not update the flow'), 'error') }
+                }} />
               </div>
               <p className="mt-1 text-[15px] text-ink-2">{triggerLabel[f.trigger_type]}: {f.trigger_value}</p>
               <div className="mt-3 flex flex-wrap gap-1">{f.nodes.slice(1, 6).map((n) => { const K = kinds[n.type]; return <span key={n.id} className="grid h-7 w-7 place-items-center rounded-lg text-white" style={{ background: K.color }} title={n.title}><K.icon size={14} /></span> })}</div>
@@ -73,22 +76,24 @@ export function Chatbots() {
 }
 
 const W = 220, H = 92
+const stepTypes = (Object.keys(kinds) as FlowNodeType[]).filter((type) => type !== 'trigger')
 
 export function ChatbotBuilder() {
   const { id } = useParams()
   const toast = useToast()
-  const nav = useNavigate()
-  const { rows } = useTable('flows')
+  const { rows, loading, error } = useTable('flows')
   const { rows: team } = useTable('team_members')
   const { rows: forms } = useTable('forms')
   const flow = rows.find((f) => f.id === id)
   const [draft, setDraft] = useState<Flow | null>(null)
   const [sel, setSel] = useState<string | null>(null)
   const [test, setTest] = useState(false)
+  const [saving, setSaving] = useState(false)
   const drag = useRef<{ id: string; dx: number; dy: number } | null>(null)
   const canvas = useRef<HTMLDivElement>(null)
+  const stepName = useRef<HTMLInputElement>(null)
   useEffect(() => { if (flow && (!draft || draft.id !== flow.id)) setDraft(structuredClone(flow)) }, [flow, draft])
-  if (!draft) return <div className="p-8 text-ink-3">{rows.length ? 'Flow not found.' : 'Loading…'}</div>
+  if (!draft || draft.id !== id) return <div className="p-8 text-ink-3">{loading || flow ? 'Loading…' : <><h1>{error ? 'Could not load this flow.' : 'Flow not found.'}</h1><Link to="/app/chatbots" className="underline">Back to chatbots</Link></>}</div>
 
   const setNodes = (fn: (n: FlowNode[]) => FlowNode[]) => setDraft((d) => d && { ...d, nodes: fn(d.nodes) })
   const node = draft.nodes.find((n) => n.id === sel)
@@ -106,7 +111,7 @@ export function ChatbotBuilder() {
   function onDown(e: RPointerEvent, n: FlowNode) {
     const r = canvas.current!.getBoundingClientRect()
     drag.current = { id: n.id, dx: e.clientX - r.left + canvas.current!.scrollLeft - n.x, dy: e.clientY - r.top + canvas.current!.scrollTop - n.y }
-    ;(e.target as HTMLElement).setPointerCapture(e.pointerId)
+    e.currentTarget.setPointerCapture(e.pointerId)
     setSel(n.id)
   }
   function onMove(e: RPointerEvent) {
@@ -119,21 +124,31 @@ export function ChatbotBuilder() {
     const last = node ?? draft!.nodes[draft!.nodes.length - 1]
     const defaults: Partial<Record<FlowNodeType, FlowNodeConfig>> = { action: { action: 'add_tag', value: '' }, condition: { field: 'answer', op: 'contains', value: '' }, question: { save_to: '' } }
     const nn: FlowNode = { id: uid().slice(0, 8), type, title: kinds[type].label, body: type === 'buttons' ? 'Choose an option' : type === 'question' ? 'Please reply with…' : '', options: type === 'buttons' ? ['Option 1', 'Option 2'] : undefined, config: defaults[type], x: (last?.x ?? 0) + 280, y: last?.y ?? 120, next: [] }
-    setNodes((ns) => [...ns.map((n) => (n.id === last?.id && n.type !== 'buttons' ? { ...n, next: [nn.id] } : n)), nn])
+    // Never replace an existing branch when placing a new step on the canvas.
+    setNodes((ns) => [...ns.map((n) => (n.id === last?.id && !['buttons', 'condition', 'handoff'].includes(n.type) && !n.next?.[0] ? { ...n, next: [nn.id] } : n)), nn])
     setSel(nn.id)
+    requestAnimationFrame(() => {
+      canvas.current?.scrollTo({ left: nn.x - 32, top: nn.y - 32 })
+      stepName.current?.scrollIntoView({ block: 'nearest' })
+    })
   }
   async function save() {
-    await db.update('flows', draft!.id, { name: draft!.name, nodes: draft!.nodes, trigger_type: draft!.trigger_type, trigger_value: draft!.trigger_value, active: draft!.active, updated_at: new Date().toISOString() })
-    toast('Flow saved')
+    setSaving(true)
+    try {
+      await db.update('flows', draft!.id, { name: draft!.name, nodes: draft!.nodes, trigger_type: draft!.trigger_type, trigger_value: draft!.trigger_value, active: draft!.active, updated_at: new Date().toISOString() })
+      toast('Flow saved')
+    } catch (e) { toast(errorText(e, 'Could not save the flow'), 'error') }
+    finally { setSaving(false) }
   }
   const maxX = Math.max(...draft.nodes.map((n) => n.x)) + W + 200, maxY = Math.max(...draft.nodes.map((n) => n.y)) + H + 200
 
   return (
-    <div className="relative flex h-[calc(100vh-56px-37px)] flex-col bg-white lg:h-[calc(100vh-37px)]">
+    <div className="relative flex h-[calc(100dvh-56px-37px)] min-h-[480px] flex-col bg-white lg:h-[calc(100dvh-37px)]">
+      <h1 className="sr-only">Chatbot builder for {draft.name}</h1>
       <GuidePanel floating />
       <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3">
         <Link to="/app/chatbots" className="rounded-full p-1.5 hover:bg-mist" aria-label="Back to chatbots"><ArrowLeft size={20} /></Link>
-        <input aria-label="Flow name" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} className="min-w-0 flex-1 rounded-lg px-2 py-1 text-lg font-bold outline-none hover:bg-mist focus:bg-mist" />
+        <input aria-label="Flow name" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} className="min-w-36 flex-1 rounded-lg px-2 py-1 text-lg font-bold outline-none hover:bg-mist focus:bg-mist max-md:basis-[calc(100%-44px)]" />
         <select aria-label="Trigger" value={draft.trigger_type} onChange={(e) => setDraft({ ...draft, trigger_type: e.target.value as Flow['trigger_type'] })} className="field w-auto py-1.5 text-sm">
           {Object.entries(triggerLabel).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
         </select>
@@ -141,17 +156,21 @@ export function ChatbotBuilder() {
         <label className="flex items-center gap-2 text-sm font-medium">Live <Toggle label="Flow live" checked={draft.active} onChange={(v) => setDraft({ ...draft, active: v })} /></label>
         <GuideToggle compact />
         <Button size="sm" variant="outline" onClick={() => setTest(true)}><Play size={14} />Test</Button>
-        <Button size="sm" variant="lime" onClick={save}>Save</Button>
+        <Button size="sm" variant="lime" disabled={saving} onClick={save}>{saving ? 'Saving…' : 'Save'}</Button>
+        <select aria-label="Add a step" className="field py-2 font-semibold md:hidden" value="" onChange={(e) => addNode(e.target.value as FlowNodeType)}>
+          <option value="" disabled>Add a step</option>
+          {stepTypes.map((k) => <option key={k} value={k}>{kinds[k].label}</option>)}
+        </select>
       </div>
       <div className="flex min-h-0 flex-1">
         <div className="hidden w-52 shrink-0 space-y-1 overflow-y-auto border-r border-line p-3 md:block">
           <div className="px-1 pb-1 text-sm text-ink-3">Add a step</div>
-          {(Object.keys(kinds) as FlowNodeType[]).filter((k) => k !== 'trigger').map((k) => {
+          {stepTypes.map((k) => {
             const K = kinds[k]
             return <button key={k} onClick={() => addNode(k)} className="flex w-full items-center gap-2.5 rounded-xl p-2 text-left hover:bg-mist"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-white" style={{ background: K.color }}><K.icon size={16} /></span><span className="leading-tight"><span className="block text-[15px] font-semibold">{K.label}</span><span className="text-[12px] text-ink-3">{K.help}</span></span></button>
           })}
         </div>
-        <div ref={canvas} className="relative flex-1 overflow-auto bg-mist" style={{ backgroundImage: 'radial-gradient(#d2d2ca 1px, transparent 1px)', backgroundSize: '20px 20px' }} onPointerMove={onMove} onPointerUp={() => (drag.current = null)} onClick={(e) => e.target === e.currentTarget && setSel(null)}>
+        <div ref={canvas} role="region" aria-label="Flow canvas" tabIndex={0} className="relative flex-1 overflow-auto bg-mist" style={{ backgroundImage: 'radial-gradient(#d2d2ca 1px, transparent 1px)', backgroundSize: '20px 20px' }} onPointerMove={onMove} onPointerUp={() => (drag.current = null)} onPointerCancel={() => (drag.current = null)} onClick={(e) => e.target === e.currentTarget && setSel(null)}>
           <svg className="pointer-events-none absolute left-0 top-0" width={maxX} height={maxY}>
             {draft.nodes.flatMap((n) => (n.next ?? []).map((t, i) => {
               const to = draft.nodes.find((m) => m.id === t); if (!to) return null
@@ -159,27 +178,37 @@ export function ChatbotBuilder() {
               return <path key={n.id + t + i} d={`M${x1},${y1} C${x1 + 60},${y1} ${x2 - 60},${y2} ${x2},${y2}`} fill="none" stroke="#8a968f" strokeWidth="2" />
             }))}
           </svg>
-          <div style={{ width: maxX, height: maxY }} className="relative">
+          <div style={{ width: maxX, height: maxY }} className="relative" onClick={(e) => e.target === e.currentTarget && setSel(null)}>
             {draft.nodes.map((n) => {
               const K = kinds[n.type]
               return (
-                <div key={n.id} onPointerDown={(e) => onDown(e, n)} style={{ left: n.x, top: n.y, width: W }}
-                  className={clsx('absolute cursor-grab touch-none select-none rounded-2xl border-2 bg-white shadow-sm active:cursor-grabbing', sel === n.id ? 'border-black shadow-[0_0_0_4px_#b8f000]' : 'border-transparent')}>
-                  <div className="flex items-center gap-2 rounded-t-[14px] px-3 py-2 text-white" style={{ background: K.color }}><K.icon size={15} /><span className="truncate text-sm font-semibold">{n.title}</span></div>
-                  <div className="px-3 py-2 text-[13px] leading-snug text-ink-2"><span className="line-clamp-2">{summary(n, forms) || K.help}</span>
-                    {n.options && <div className="mt-1.5 space-y-1">{n.options.map((o) => <div key={o} className="rounded-md bg-tick-soft px-2 py-0.5 text-[12px] font-semibold text-[#1d5fae]">{o}</div>)}</div>}
-                  </div>
-                </div>
+                <button key={n.id} type="button" aria-pressed={sel === n.id}
+                  onPointerDown={(e) => onDown(e, n)} onClick={(e) => {
+                    setSel(n.id)
+                    if (e.detail === 0) requestAnimationFrame(() => stepName.current?.focus())
+                  }} style={{ left: n.x, top: n.y, width: W }}
+                  className={clsx('absolute cursor-grab touch-none select-none rounded-2xl border-2 bg-white text-left shadow-sm active:cursor-grabbing', sel === n.id ? 'border-black shadow-[0_0_0_4px_#b8f000]' : 'border-transparent')}>
+                  <span className="flex items-center gap-2 rounded-t-[14px] px-3 py-2 text-white" style={{ background: K.color }}><K.icon size={15} /><span className="truncate text-sm font-semibold"><span className="sr-only">Edit </span>{n.title || K.label}</span></span>
+                  <span className="block px-3 py-2 text-[13px] leading-snug text-ink-2"><span className="line-clamp-2">{summary(n, forms) || K.help}</span>
+                    {n.options && <span className="mt-1.5 block space-y-1">{n.options.map((o, i) => <span key={i} className="block rounded-md bg-tick-soft px-2 py-0.5 text-[12px] font-semibold text-[#1d5fae]">{o}</span>)}</span>}
+                  </span>
+                </button>
               )
             })}
           </div>
         </div>
         {node && (
           <div className="absolute inset-x-0 bottom-0 z-20 max-h-[60vh] overflow-y-auto border-t border-line bg-white p-4 md:static md:max-h-none md:w-80 md:border-l md:border-t-0">
-            <div className="flex items-center justify-between"><Badge tone="dark">{kinds[node.type].label}</Badge>
-              {node.type !== 'trigger' && <button onClick={() => { setNodes((ns) => ns.filter((x) => x.id !== node.id).map((x) => ({ ...x, next: x.next?.filter((t) => t !== node.id) }))); setSel(null) }} className="rounded-full p-2 text-rose hover:bg-mist" aria-label="Delete step"><Trash size={16} /></button>}
+            <div className="flex items-center gap-3"><Badge tone="dark">{kinds[node.type].label}</Badge>
+              <span className="flex-1" />
+              {node.type !== 'trigger' && <button onClick={() => {
+                // Branch positions match their buttons or yes/no outcomes. Never shift a later branch into a deleted slot.
+                setNodes((ns) => ns.filter((x) => x.id !== node.id).map((x) => ({ ...x, next: x.next?.map((t) => t === node.id ? '' : t) })))
+                setSel(null)
+              }} className="rounded-full p-2 text-rose hover:bg-mist" aria-label="Delete step"><Trash size={16} /></button>}
+              <Button variant="outline" size="sm" className="md:hidden" onClick={() => setSel(null)}>Done</Button>
             </div>
-            <label className="mt-3 block"><span className="label">Step name</span><input className="field" value={node.title} onChange={(e) => upd({ title: e.target.value })} /></label>
+            <label className="mt-3 block"><span className="label">Step name</span><input ref={stepName} className="field" value={node.title} onChange={(e) => upd({ title: e.target.value })} /></label>
             {!['action', 'condition'].includes(node.type) && (
               <label className="mt-3 block"><span className="label">{node.type === 'question' ? 'Question to ask' : node.type === 'handoff' ? 'Note for the team' : node.type === 'ai' ? 'Note (the AI uses your knowledge base)' : node.type === 'form' ? 'Message above the form button' : node.type === 'trigger' ? 'Description' : 'Message'}</span><textarea className="field" rows={3} value={node.body} onChange={(e) => upd({ body: e.target.value })} /><span className="mt-1 block text-[12px] text-ink-3">Use {'{{first_name}}'} or any saved answer, like {'{{city}}'}.</span></label>
             )}
@@ -217,7 +246,7 @@ export function ChatbotBuilder() {
               <div className="mt-3"><span className="label">Buttons</span>
                 {(node.options ?? []).map((o, i) => (
                   <div key={i} className="mb-2 space-y-1 rounded-xl bg-mist p-2">
-                    <input className="field py-1.5" maxLength={20} value={o} onChange={(e) => upd({ options: node.options!.map((x, j) => (j === i ? e.target.value : x)) })} />
+                    <input aria-label={`Button ${i + 1} text`} className="field py-1.5" maxLength={20} value={o} onChange={(e) => upd({ options: node.options!.map((x, j) => (j === i ? e.target.value : x)) })} />
                     <select className="field py-1.5 text-sm" aria-label={`Next step for ${o}`} value={node.next?.[i] ?? ''} onChange={(e) => { const nx = [...(node.next ?? [])]; nx[i] = e.target.value; upd({ next: nx }) }}>
                       <option value="">Then: end flow</option>{draft.nodes.filter((x) => x.id !== node.id && x.type !== 'trigger').map((x) => <option key={x.id} value={x.id}>Then: {x.title}</option>)}
                     </select>
@@ -227,15 +256,10 @@ export function ChatbotBuilder() {
               </div>
             )}
             {!['buttons', 'handoff', 'condition'].includes(node.type) && nextSelect(0, node.type === 'form' ? 'After the form is submitted' : node.type === 'question' ? 'After they answer' : 'Next step')}
-            <Button variant="ghost" size="sm" className="mt-3 md:hidden" onClick={() => setSel(null)}>Done</Button>
           </div>
         )}
       </div>
-      <div className="flex gap-2 overflow-x-auto border-t border-line p-2 md:hidden">
-        {(Object.keys(kinds) as FlowNodeType[]).filter((k) => k !== 'trigger').map((k) => <Button key={k} size="sm" variant="outline" onClick={() => addNode(k)}>{kinds[k].label}</Button>)}
-      </div>
       {test && <Simulator flow={draft} onClose={() => setTest(false)} />}
-      <span className="sr-only">{nav.length}</span>
     </div>
   )
 }
@@ -250,7 +274,15 @@ function Simulator({ flow, onClose }: { flow: Flow; onClose: () => void }) {
   async function run(n: FlowNode | undefined, acc: Line[] = []) {
     let node = n
     const out = [...acc]
+    const visited = new Set<string>()
     while (node) {
+      // A reply starts a fresh run. Stop automatic cycles before they lock the browser.
+      if (visited.has(node.id)) {
+        setCur(null)
+        setLines([...out, { from: 'sys', text: `Test stopped. “${node.title}” repeats without waiting for a reply.` }])
+        return
+      }
+      visited.add(node.id)
       if (node.type === 'message') out.push({ from: 'bot', text: node.body })
       if (node.type === 'ai') {
         const q = [...out].reverse().find((l) => l.from === 'you')?.text ?? ''

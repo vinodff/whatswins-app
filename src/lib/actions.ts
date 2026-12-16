@@ -96,11 +96,11 @@ export async function fetchAnalytics(days = 30): Promise<Analytics | null> {
   return data as Analytics
 }
 
-export async function addCsvRecipients(campaignId: string, phones: { phone: string; vars: Record<string, string> }[]) {
+export async function addCsvRecipients(campaignId: string, phones: { phone: string; contact_id?: string; vars: Record<string, string> }[]) {
   if (!supabase) return
   const org = getCurrentOrg()
   for (let i = 0; i < phones.length; i += 500) {
-    const { error } = await supabase.from('campaign_recipients').upsert(phones.slice(i, i + 500).map((p) => ({ org_id: org, campaign_id: campaignId, phone: p.phone, vars: p.vars })), { onConflict: 'campaign_id,phone', ignoreDuplicates: true })
+    const { error } = await supabase.from('campaign_recipients').upsert(phones.slice(i, i + 500).map((p) => ({ org_id: org, campaign_id: campaignId, contact_id: p.contact_id ?? null, phone: p.phone, vars: p.vars })), { onConflict: 'campaign_id,phone', ignoreDuplicates: true })
     if (error) throw new Error(error.message)
   }
 }

@@ -146,6 +146,7 @@ export interface Automation extends Base {
 export interface QuickReply extends Base { shortcut: string; text: string }
 
 export interface TeamMember extends Base {
+  user_id?: string | null
   name: string
   email: string
   role: 'owner' | 'admin' | 'agent'

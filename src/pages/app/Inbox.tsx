@@ -3,6 +3,7 @@ import { AlarmClock, ArrowLeft, Bot, ClipboardList, FileIcon, Info, CheckCheck, 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { clock, fillVars, inr, timeAgo } from '../../lib/format'
+import { useAuth } from '../../lib/auth'
 import { db, sendMessage, useTable } from '../../lib/store'
 import { aiRewrite, aiSuggestReply, createPaymentLink, mediaUrl, sendForm, sendImageLink, sendMedia, type RewriteHow } from '../../lib/actions'
 import { NewFollowup } from './Bookings'
@@ -15,6 +16,7 @@ const STAGES: Stage[] = ['new', 'contacted', 'qualified', 'won', 'lost']
 
 export default function Inbox() {
   const { id } = useParams()
+  const { user, demo } = useAuth()
   const navigate = useNavigate()
   const { rows: convos } = useTable('conversations')
   const { rows: contacts } = useTable('contacts')
@@ -24,9 +26,10 @@ export default function Inbox() {
   const [q, setQ] = useState('')
   const byId = useMemo(() => new Map(contacts.map((c) => [c.id, c])), [contacts])
 
+  const myMemberId = demo ? user?.id : team.find((member) => member.user_id === user?.id && member.status === 'active')?.id
   const list = convos
     .filter((c) => c.status === status)
-    .filter((c) => folder === 'all' || (folder === 'unread' && c.unread_count > 0) || (folder === 'mine' && c.assignee_id === 'u0') || (folder === 'unassigned' && !c.assignee_id))
+    .filter((c) => folder === 'all' || (folder === 'unread' && c.unread_count > 0) || (folder === 'mine' && !!myMemberId && c.assignee_id === myMemberId) || (folder === 'unassigned' && !c.assignee_id))
     .filter((c) => { const ct = byId.get(c.contact_id); return !q || `${ct?.name} ${ct?.phone} ${c.last_message}`.toLowerCase().includes(q.toLowerCase()) })
     .sort((a, b) => b.last_message_at.localeCompare(a.last_message_at))
 
@@ -91,7 +94,7 @@ export default function Inbox() {
       </div>
 
       {/* thread */}
-      {active ? <Thread convo={active} contact={byId.get(active.contact_id)} /> : (
+      {active ? <Thread key={active.id} convo={active} contact={byId.get(active.contact_id)} /> : (
         <div className="hidden place-items-center bg-mist lg:grid">
           <div className="max-w-xs text-center">
             <CheckCheck size={40} className="mx-auto text-tick" />
@@ -103,7 +106,7 @@ export default function Inbox() {
 
       {/* contact panel */}
       <div className="hidden min-h-0 overflow-y-auto border-l border-line 2xl:block">
-        {active && byId.get(active.contact_id) ? <ContactPanel contact={byId.get(active.contact_id)!} /> : <div className="p-6 text-ink-3">Contact details show here.</div>}
+        {active && byId.get(active.contact_id) ? <ContactPanel key={active.contact_id} contact={byId.get(active.contact_id)!} /> : <div className="p-6 text-ink-3">Contact details show here.</div>}
       </div>
     </div>
   )
@@ -113,6 +116,20 @@ const AI_REWRITES: [RewriteHow, string][] = [
   ['polish', 'Fix spelling and grammar'], ['shorter', 'Make it shorter'], ['friendlier', 'Make it friendlier'], ['formal', 'Make it more formal'],
   ['translate:en', 'Translate to English'], ['translate:hi', 'Translate to Hindi'], ['translate:te', 'Translate to Telugu'], ['translate:ta', 'Translate to Tamil'],
 ]
+
+function FailureReason({ message }: { message: Message }) {
+  const errors = message.meta?.errors
+  const reason = Array.isArray(errors) ? errors[0] : null
+  if (!reason) return null
+  const title = typeof reason.title === 'string' ? reason.title : 'Delivery failed'
+  const code = typeof reason.code === 'number' ? reason.code : null
+  return (
+    <p className="mt-1 break-words text-sm font-semibold text-[#922020]">
+      {title}{code ? ` (${code})` : ''}
+      {code === 131031 && ' · Check the account in Meta Business Support before sending again.'}
+    </p>
+  )
+}
 
 function Thread({ convo, contact }: { convo: Conversation; contact?: Contact }) {
   const toast = useToast()
@@ -147,7 +164,7 @@ function Thread({ convo, contact }: { convo: Conversation; contact?: Contact }) 
     if (!body) return
     setText('')
     try { await sendMessage(convo.id, body, { type: note ? 'note' : 'text' }) }
-    catch (e) { toast(e instanceof Error ? e.message : 'Message not sent', 'error'); setText(body) }
+    catch (e) { toast(e instanceof Error ? e.message : 'Message not sent', 'error'); setText((draft) => draft || body) }
   }
 
   return (
@@ -185,6 +202,7 @@ function Thread({ convo, contact }: { convo: Conversation; contact?: Contact }) 
                 {out && m.author && <div className="mb-0.5 text-[12px] font-semibold text-leaf">{m.type === 'template' ? `Template, sent by ${m.author}` : m.author}</div>}
                 <Attachment m={m} />
                 <WaText text={m.body} />
+                {out && m.status === 'failed' && <FailureReason message={m} />}
                 <div className="mt-1 flex items-center justify-end gap-1 text-[11px] text-ink-3">{clock(m.created_at)}{out && <Ticks status={m.status} />}</div>
               </div>
             </div>

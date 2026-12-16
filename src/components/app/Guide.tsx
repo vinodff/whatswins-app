@@ -14,7 +14,7 @@ const TWENTY_FOUR = 'You can send free-form messages for 24 hours after a custom
 
 export const GUIDES: Record<string, Guide> = {
   '/app': { name: 'Home', steps: [
-    [Plug, 'Connect your number', 'Link your WhatsApp Business number through Meta. It takes about 10 minutes.'],
+    [Plug, 'Your WhatsApp number', 'Check your connection and manage numbers in Settings.'],
     [Sparkles, 'Teach the AI your shop', 'Add products, prices and the answers you give every day.'],
     [Zap, 'Switch on what you need', 'Welcome messages, follow-ups and bookings then run on their own.'],
   ], tip: 'The lime card at the top always shows the single most useful thing to do next.' },
@@ -49,7 +49,7 @@ export const GUIDES: Record<string, Guide> = {
     [UserRound, 'Hand over when needed', 'The chat goes to your team with everything the bot learned.'],
   ] },
   '/app/chatbots/builder': { name: 'the builder', steps: [
-    [MousePointerClick, 'Add steps from the left', 'Each step appears on the canvas. Drag it to arrange the flow.'],
+    [MousePointerClick, 'Add a step', 'Each step appears on the canvas. Drag it to arrange the flow.'],
     [PenLine, 'Click a step to edit it', 'Change the message, buttons or what happens next.'],
     [Play, 'Test, then go live', 'Try it in the test chat, switch Live on and save.'],
   ] },
