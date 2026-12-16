@@ -1,0 +1,47 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "cleanUrls": true,
+  "trailingSlash": false,
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "convowins.live"
+        }
+      ],
+      "destination": "https://www.convowins.live/:path*",
+      "permanent": true
+    }
+  ],
+  "rewrites": [
+    {
+      "source": "/app",
+      "destination": "/shell.html"
+    },
+    {
+      "source": "/app/:path*",
+      "destination": "/shell.html"
+    },
+    {
+      "source": "/forgot-password",
+      "destination": "/shell.html"
+    },
+    {
+      "source": "/:path*",
+      "destination": "/shell.html"
+    }
+  ],
+  "headers": [
+    {
+      "source": "/assets/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    }
+  ]
+}
