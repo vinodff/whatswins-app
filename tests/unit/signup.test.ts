@@ -15,9 +15,21 @@ for (const detailsFirst of [true, false]) {
       callback({ authResponse: { code: 'from-login' } })
       if (!detailsFirst) sendDetails(target)
     }, target, new AbortController().signal)
-    if (result.waba_id !== '123' || result.code !== 'from-login' || 'unexpected' in result) throw new Error('Wrong signup details')
+    if (result.waba_id !== '123' || result.code !== 'from-login' || 'unexpected' in result || result.signup_event !== 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING') throw new Error('Wrong signup details')
   })
 }
+
+Deno.test('Only a recognized finish event identifies ordinary Cloud signup', async () => {
+  const target = new EventTarget()
+  const result = await embeddedSignup((callback) => {
+    callback({ authResponse: { code: 'from-login' } })
+    for (const event of ['FINISH_UNKNOWN', 'FINISH']) {
+      const data = { type: 'WA_EMBEDDED_SIGNUP', event, data: { waba_id: '123', phone_number_id: '456' } }
+      target.dispatchEvent(new MessageEvent('message', { origin: 'https://www.facebook.com', data }))
+    }
+  }, target, new AbortController().signal)
+  if (result.signup_event !== 'FINISH' || result.phone_number_id !== '456') throw new Error('Wrong signup mode')
+})
 
 Deno.test('Meta signup rejects a cancelled login and cleans up an abandoned attempt', async () => {
   const target = new EventTarget()

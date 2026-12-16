@@ -2,6 +2,7 @@ import clsx from 'clsx'
 import { Download, Search, Upload, UserPlus, Users } from 'lucide-react'
 import { useMemo, useRef, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { contactPhone } from '../../lib/contactPhone'
 import { inr, timeAgo } from '../../lib/format'
 import { db, useTable } from '../../lib/store'
 import type { Contact, Stage } from '../../lib/types'
@@ -38,13 +39,17 @@ export default function Contacts() {
 
   async function importCsv(f: File) {
     const recs = parseCsv(await f.text())
-    let n = 0
+    const known = new Set(rows.map((r) => contactPhone(r.phone)))
+    let n = 0, duplicates = 0
     for (const r of recs) {
       if (!r.phone) continue
-      await db.insert('contacts', { name: r.name || r.phone, phone: r.phone, email: r.email || null, tags: r.tags ? r.tags.split(/[;|]/).map((t) => t.trim()).filter(Boolean) : ['Imported'], stage: 'new', source: 'CSV import', opted_in: (r.opted_in ?? 'yes').toLowerCase() !== 'no' })
+      const phone = contactPhone(r.phone)
+      if (known.has(phone)) { duplicates++; continue }
+      await db.insert('contacts', { name: r.name || r.phone, phone, email: r.email || null, tags: r.tags ? r.tags.split(/[;|]/).map((t) => t.trim()).filter(Boolean) : ['Imported'], stage: 'new', source: 'CSV import', opted_in: (r.opted_in ?? 'yes').toLowerCase() !== 'no' })
+      known.add(phone)
       n++
     }
-    toast(`Imported ${n} contacts`)
+    toast(`Imported ${n} contacts${duplicates ? `. Skipped ${duplicates} duplicate numbers.` : ''}`)
   }
 
   function exportCsv() {
@@ -149,18 +154,27 @@ export default function Contacts() {
         </div></div>
       )}
 
-      <ContactModal value={edit} onClose={() => setEdit(null)} />
+      <ContactModal value={edit} contacts={rows} onClose={() => setEdit(null)} />
     </div>
   )
 }
 
-function ContactModal({ value, onClose }: { value: Contact | 'new' | null; onClose: () => void }) {
+function ContactModal({ value, contacts, onClose }: { value: Contact | 'new' | null; contacts: Contact[]; onClose: () => void }) {
   const toast = useToast()
   const c = value && value !== 'new' ? value : null
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const f = Object.fromEntries(new FormData(e.currentTarget)) as Record<string, string>
-    const row = { name: f.name, phone: f.phone, email: f.email || null, stage: f.stage as Stage, tags: f.tags.split(',').map((t) => t.trim()).filter(Boolean), deal_value: f.deal ? Number(f.deal) : null, opted_in: f.opted_in === 'on', notes: f.notes || null }
+    let phone = contactPhone(f.phone)
+    if (contacts.some((other) => other.id !== c?.id && contactPhone(other.phone) === phone)) {
+      if (!c || contactPhone(c.phone) !== phone) {
+        toast('This number is already saved. Edit the existing contact instead.', 'error')
+        return
+      }
+      // Legacy duplicates must still allow edits such as opting out until they are reconciled.
+      phone = c.phone
+    }
+    const row = { name: f.name, phone, email: f.email || null, stage: f.stage as Stage, tags: f.tags.split(',').map((t) => t.trim()).filter(Boolean), deal_value: f.deal ? Number(f.deal) : null, opted_in: f.opted_in === 'on', notes: f.notes || null }
     try {
       if (c) await db.update('contacts', c.id, row)
       else await db.insert('contacts', { ...row, source: 'Added manually', attributes: {} })

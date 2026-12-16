@@ -95,6 +95,18 @@ await auto('form_submitted', { message: 'Thanks {{first_name}}, we got your form
 await auto('tag_added', { tag: 'VIP', message: 'Welcome to our VIP list, {{first_name}}!' })
 ok('seed data in place', true)
 
+section('WhatsApp registration health')
+const checkAccount = await one("insert into wa_accounts (org_id, display_name, phone, waba_id, phone_number_id, coexistence) values ($1, 'Test pairing', '+919000012345', 'WABA_CHECK', 'PNID_CHECK', true) returning id", [O])
+await rest('rpc/store_wa_token', { body: { p_account: checkAccount.id, p_token: 'CHECK_TOKEN' }, token: SERVICE })
+const checkNumber = token => fn('wa-health', { account_id: checkAccount.id }, token)
+ok('no cross-workspace phone health disclosure', (await checkNumber(tB)).status === 404)
+const health = await checkNumber(tA)
+ok('health reports the provider code and the matching app subscription', health.data.status === 'PENDING' && health.data.codes.includes(133010) && health.data.subscribed === true)
+const afterHealth = await one('select status, coexistence from wa_accounts where id = $1', [checkAccount.id])
+ok('a pending number cannot be used as a sender and keeps the phone app preference', afterHealth.status === 'pending' && afterHealth.coexistence)
+ok('checking registration never initiates setup or delivery', (await metaCalls(c => c.path.includes('_CHECK') && c.method !== 'GET')).length === 0)
+await q('delete from wa_accounts where id = $1', [checkAccount.id])
+
 // ------------------------------------------------------------------ webhook basics
 section('Meta webhook')
 ok('GET verification returns the challenge', (await call('/functions/v1/whatswins/wa-webhook?hub.mode=subscribe&hub.verify_token=vt&hub.challenge=777', { method: 'GET' })).data === 777)
@@ -398,9 +410,15 @@ ok('forged payment signature is refused', (await fn('billing', { action: 'verify
 await fn('billing', { action: 'verify', razorpay_order_id: bo.data.order_id, razorpay_payment_id: 'pay_1', razorpay_signature: sign('platformsecret', `${bo.data.order_id}|pay_1`) }, tA)
 const orgPaid = await one(`select plan, seats, trial_ends_at, paid_until from organizations where id = $1`, [O])
 ok('verified payment activates Growth with 10 seats', orgPaid.plan === 'growth' && orgPaid.seats === 10 && orgPaid.trial_ends_at === null && !!orgPaid.paid_until)
-const onb = await fn('wa-onboard', { code: 'CODE1', waba_id: 'WABA_NEW', phone_number_id: 'PNID_NEW', coexistence: false }, tA)
+const cloudSignup = { signup_event: 'FINISH', new_number: true, coexistence: false, registration_pin: '031592' }
+const mismatched = await fn('wa-onboard', { code: 'OTHER', waba_id: 'WABA_CO', phone_number_id: 'PNID_NEW', ...cloudSignup }, tA)
+ok('the selected phone must belong to the returned account', mismatched.status === 409 && !(await metaCalls(c => c.path === '/PNID_NEW/register')).length)
+const onb = await fn('wa-onboard', { code: 'CODE1', waba_id: 'WABA_NEW', phone_number_id: 'PNID_NEW', ...cloudSignup }, tA)
 const onbCalls = (await metaCalls()).map((c) => c.path)
 ok('Embedded Signup: code exchanged, app subscribed, number registered', onb.data.connected && onbCalls.includes('/oauth/access_token') && onbCalls.includes('/WABA_NEW/subscribed_apps') && onbCalls.includes('/PNID_NEW/register'), JSON.stringify(onbCalls))
+ok('first registration uses the selected PIN and then verifies phone status again',
+  (await metaCalls((c) => c.path === '/PNID_NEW/register'))[0]?.body.pin === cloudSignup.registration_pin
+  && onbCalls.lastIndexOf('/PNID_NEW') > onbCalls.indexOf('/PNID_NEW/register'))
 const newAcct = await one(`select * from wa_accounts where phone_number_id = 'PNID_NEW'`)
 ok('new number saved with its limit, token in Vault', newAcct.messaging_tier === '2K / day' && (await rest('rpc/wa_token', { body: { p_account: newAcct.id }, token: SERVICE })).data === 'BUSINESS_TOKEN_CODE1')
 await fn('wa-onboard', { code: 'CODE2', waba_id: 'WABA_CO', phone_number_id: 'PNID_CO', coexistence: true }, tA)
@@ -635,6 +653,39 @@ const signup = (code, phone, user, overrides = {}) => fn('wa-onboard', {
   code, waba_id: 'WABA_' + phone, phone_number_id: phone, coexistence: true, ...overrides,
 }, user)
 const connectedNumber = (phone) => one(`select id, org_id, status, waba_id, public.wa_token(id) as token from wa_accounts where phone_number_id = $1`, [phone])
+const appSignup = { signup_event: 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING', new_number: false, coexistence: true }
+for (const [phone, mode] of [
+  ['PNID_PAIRING', appSignup],
+  ['PNID_KEEP_APP', { signup_event: 'FINISH', new_number: false, coexistence: false }],
+  ['PNID_WITH_PIN', cloudSignup],
+]) {
+  await resetCalls()
+  const result = await signup('UNFINISHED', phone, tA, mode)
+  const saved = await connectedNumber(phone)
+  ok(`a pending or protected number stays pending without registration or sync (${phone})`,
+    result.data.connected === false && !!result.data.reason && saved?.status === 'pending' && !!saved.token
+    && !(await metaCalls()).some((c) => /\/(register|smb_app_data)$/.test(c.path)))
+}
+await resetCalls()
+const recheck = await signup('RECHECK', 'PNID_RECHECK', tA, cloudSignup)
+ok('a registration response alone cannot mark a still pending number connected', recheck.data.connected === false
+  && (await connectedNumber('PNID_RECHECK'))?.status === 'pending' && (await metaCalls((c) => c.path === '/PNID_RECHECK/register')).length === 1)
+await resetCalls()
+await signup('RETRY', 'PNID_RECHECK', tA, cloudSignup)
+const alreadyCloud = await signup('READY', 'PNID_ALREADY_CLOUD', tA, cloudSignup)
+ok('an existing number or an already connected cloud account never gets a new PIN',
+  alreadyCloud.data.connected && !(await metaCalls()).some((c) => c.path.endsWith('/register')))
+await resetCalls()
+const notRegistered = await signup('NOT_REGISTERED', 'PNID_UNREGISTERED', tA, appSignup)
+ok('Meta 133010 during sync returns a pairing prompt and stops the second sync request',
+  notRegistered.data.connected === false && /133010/.test(notRegistered.data.reason) && (await connectedNumber('PNID_UNREGISTERED'))?.status === 'pending'
+  && (await metaCalls((c) => c.path.endsWith('/smb_app_data'))).length === 1)
+const declined = await signup('SYNC_DECLINED', 'PNID_SYNC_DECLINED', tA, appSignup)
+ok('declining optional sync keeps a registered phone connected', declined.data.connected && (await connectedNumber('PNID_SYNC_DECLINED'))?.status === 'connected')
+const pendingAgain = await signup('RECONNECT_PENDING', 'PNID_SYNC_DECLINED', tA, appSignup)
+const preserved = await connectedNumber('PNID_SYNC_DECLINED')
+ok('a pending registration never replaces working credentials on reconnect',
+  pendingAgain.data.connected === false && preserved.status === 'pending' && preserved.token === 'BUSINESS_TOKEN_SYNC_DECLINED')
 for (const waba_id of ['WABA_MULTI', 'WABA_PAGED']) {
   await resetCalls()
   const ambiguous = await fn('wa-onboard', { code: 'CHOOSE', waba_id, coexistence: true }, tA)

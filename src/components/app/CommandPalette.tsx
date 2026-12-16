@@ -27,8 +27,8 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   const input = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLUListElement>(null)
   const nav = useNavigate()
-  const { primary, loading, error } = useWhatsApp()
-  const needsSetup = !loading && !error && !primary
+  const { primary, loading, error, rows } = useWhatsApp()
+  const needsSetup = !loading && !error && !primary && !rows.some(a => a.status === 'pending')
 
   const items = useMemo(() => {
     const pages: Item[] = groups.flatMap((g) => g.items.map((it) => ({ label: it.label, to: it.to, group: 'Pages', keys: g.label })))

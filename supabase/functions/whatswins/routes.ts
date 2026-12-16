@@ -5,6 +5,7 @@ import waSend from '../wa-send/handler.ts'
 import waTemplates from '../wa-templates/handler.ts'
 import campaignRun from '../campaign-run/handler.ts'
 import waOnboard from '../wa-onboard/handler.ts'
+import waHealth from '../wa-health/handler.ts'
 import cronTick from '../cron-tick/handler.ts'
 import payments from '../payments/handler.ts'
 import razorpayWebhook from '../razorpay-webhook/handler.ts'
@@ -25,6 +26,7 @@ export const routes: Record<string, (req: Request) => Promise<Response>> = {
   'wa-templates': waTemplates,
   'campaign-run': campaignRun,
   'wa-onboard': waOnboard,
+  'wa-health': waHealth,
   'cron-tick': cronTick,
   'payments': payments,
   'razorpay-webhook': razorpayWebhook,

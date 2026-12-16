@@ -40,28 +40,77 @@ export default function Settings() {
   )
 }
 
+type MetaHealth = {
+  status: string
+  platform?: string
+  phoneApp?: boolean
+  verification?: string
+  messaging?: string
+  codes: number[]
+  subscribed: boolean | null
+}
+
 function NumberTab() {
   const { rows, loading, error, primary } = useWhatsApp()
+  const { user } = useAuth()
+  const team = useTable('team_members')
+  const canCheck = !!supabase && team.rows.some(m => m.user_id === user?.id && (m.role === 'owner' || m.role === 'admin'))
+  const [checking, setChecking] = useState<string | null>(null)
+  const [results, setResults] = useState<Record<string, MetaHealth | string>>({})
+  async function check(id: string) {
+    if (checking) return
+    setChecking(id)
+    try {
+      const result = await invoke<MetaHealth>('wa-health', { account_id: id })
+      setResults(current => ({ ...current, [id]: result }))
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Could not check this number. Try again.'
+      setResults(current => ({ ...current, [id]: message }))
+    } finally { setChecking(null) }
+  }
   if (loading || error) return <ConnectionNotice />
   if (!rows.length) return <Panel className="p-6"><h2 className="text-lg font-bold">No number connected</h2><p className="mt-1 text-ink-2">Connect a WhatsApp number to start sending.</p><Link to="/app/onboarding" className="mt-4 inline-flex h-11 items-center rounded-full bg-leaf px-5 font-semibold text-white">Connect number</Link></Panel>
   return (
     <div className="space-y-4">
       {rows.map((a) => (
         <Panel key={a.id} className="p-6">
-          <div className="flex flex-wrap items-center gap-3"><h2 className="text-xl font-bold">{a.display_name}</h2><Badge tone={a.status === 'connected' ? 'green' : 'amber'} className="capitalize">{a.status}</Badge>{a.coexistence && <Badge tone="blue">Also on WhatsApp Business app</Badge>}</div>
+          <div className="flex flex-wrap items-center gap-3"><h2 className="text-xl font-bold">{a.display_name}</h2><Badge tone={a.status === 'connected' ? 'green' : 'amber'} className="capitalize">{a.status}</Badge>{a.coexistence && a.status === 'connected' && <Badge tone="blue">Also on WhatsApp Business app</Badge>}</div>
           <p className="mt-1 text-lg tabular-nums">{a.phone}</p>
-          <dl className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {a.status === 'pending' && <p className="mt-3 rounded-xl bg-mist p-4 text-ink-2">WhatsApp setup is incomplete. {a.coexistence ? 'Choose “Use my current number” and approve the connection in WhatsApp Business on your phone. Keep the app installed.' : 'Finish setup with Meta before sending or receiving messages.'} <Link className="font-semibold underline" to={primary ? '/app/onboarding?add=1' : '/app/onboarding'}>Resume setup</Link></p>}
+          {a.status === 'connected' && <dl className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div><dt className="text-sm text-ink-3">Quality rating</dt><dd className="mt-1 flex items-center gap-2 font-semibold"><span className={clsx('h-3 w-3 rounded-full', { green: 'bg-leaf', yellow: 'bg-marigold', red: 'bg-rose' }[a.quality])} />{a.quality === 'green' ? 'High' : a.quality === 'yellow' ? 'Medium' : 'Low'}</dd></div>
             <div><dt className="text-sm text-ink-3">Messaging limit</dt><dd className="mt-1 font-semibold">{a.messaging_tier} new customers</dd></div>
             <div><dt className="text-sm text-ink-3">Display name</dt><dd className="mt-1 font-semibold capitalize">{a.verified_name_status}</dd></div>
             <div><dt className="text-sm text-ink-3">Phone number ID</dt><dd className="mt-1 font-mono text-sm">{a.phone_number_id}</dd></div>
-          </dl>
-          <p className="mt-5 rounded-xl bg-mist px-4 py-3 text-[15px] text-ink-2">Keep quality high by messaging only people who opted in. ConvoWins stops marketing messages to anyone who replies STOP.</p>
+          </dl>}
+          {canCheck && a.status !== 'disconnected' && <div className="mt-4 space-y-3">
+            <Button variant="outline" disabled={!!checking} onClick={() => void check(a.id)}>{checking === a.id ? 'Checking with Meta…' : 'Check connection with Meta'}</Button>
+            {results[a.id] && <HealthResult result={results[a.id]} />}
+          </div>}
+          {a.status === 'connected' && <p className="mt-5 rounded-xl bg-mist px-4 py-3 text-[15px] text-ink-2">Keep quality high by messaging only people who opted in. ConvoWins stops marketing messages to anyone who replies STOP.</p>}
         </Panel>
       ))}
-      <Link to={primary ? '/app/onboarding?add=1' : '/app/onboarding'} className="inline-flex items-center gap-2 font-semibold text-forest underline"><Plus size={16} />{primary ? 'Add another number' : 'Connect number'}</Link>
+      {(primary || !rows.some(a => a.status === 'pending')) && <Link to={primary ? '/app/onboarding?add=1' : '/app/onboarding'} className="inline-flex items-center gap-2 font-semibold text-forest underline"><Plus size={16} />{primary ? 'Add another number' : 'Connect number'}</Link>}
     </div>
   )
+}
+
+function HealthResult({ result }: { result: MetaHealth | string }) {
+  if (typeof result === 'string') return <p role="alert" className="text-rose">{result}</p>
+  const details = [
+    `Meta status: ${result.status}`,
+    result.platform && `Platform: ${result.platform}`,
+    result.phoneApp !== undefined && `Business app linked: ${result.phoneApp ? 'Yes' : 'No'}`,
+    result.verification && `Number verification: ${result.verification}`,
+    `Messaging: ${result.messaging ?? 'Not confirmed'}`,
+    `Webhook subscription: ${result.subscribed === null ? 'Not confirmed' : result.subscribed ? 'Active' : 'Missing'}`,
+  ]
+  return <div role="status" className="space-y-1 text-sm text-ink-2">
+    <p>{details.filter(Boolean).join(' · ')}</p>
+    {result.codes.length > 0 && <p>Meta error codes: {result.codes.join(', ')}</p>}
+    {result.codes.includes(131031) && <p>Business account locked. Check Meta Business Support Home for review options.</p>}
+    {result.codes.includes(133010) && <p>Meta has not registered the number for messaging.</p>}
+  </div>
 }
 
 function TeamTab() {

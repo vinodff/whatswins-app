@@ -40,8 +40,9 @@ export default function Overview() {
   const totals = campaigns.reduce((a, c) => ({ sent: a.sent + c.stats.sent, read: a.read + c.stats.read, replied: a.replied + c.stats.replied }), { sent: 0, read: 0, replied: 0 })
   const byId = new Map(contacts.map((c) => [c.id, c]))
 
+  const pendingNumber = !account.primary && account.rows.some(a => a.status === 'pending')
   const checklist = [
-    { done: !!account.primary, label: account.primary ? 'WhatsApp connected' : 'Connect your WhatsApp number', to: account.primary ? '/app/settings' : '/app/onboarding', why: 'Everything else runs on it. Meta’s signup takes about 10 minutes.', cta: 'Connect now' },
+    { done: !!account.primary, label: account.primary ? 'WhatsApp connected' : pendingNumber ? 'WhatsApp setup pending' : 'Connect your WhatsApp number', to: account.primary || pendingNumber ? '/app/settings' : '/app/onboarding', why: pendingNumber ? 'Check your number with Meta before sending or receiving messages.' : 'Everything else runs on it. Meta’s signup takes about 10 minutes.', cta: pendingNumber ? 'Check setup' : 'Connect now' },
     { done: templates.some((t) => t.status === 'approved'), label: 'Get a template approved', to: '/app/templates', why: 'Templates let you message customers first, like offers and reminders.', cta: 'Write a template' },
     { done: contacts.length > 0, label: 'Import your contacts', to: '/app/contacts', why: 'Bring customers in so broadcasts and follow-ups have someone to reach.', cta: 'Import contacts' },
     { done: flows.some((f) => f.active), label: 'Switch on a welcome chatbot', to: '/app/chatbots', why: 'It greets every new customer and answers the common questions for you.', cta: 'Set up the chatbot' },

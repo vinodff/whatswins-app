@@ -245,6 +245,7 @@ async function rest(req, res, url, body) {
 
 // ---------------- fake third parties ----------------
 let wamid = 1000
+const registeredPhones = new Set()
 function fakeGraph(req, res, url, body) {
   const path = url.pathname.replace(/^\/graph\/v[\d.]+/, '')
   const ctype = req.headers['content-type'] || ''
@@ -253,6 +254,13 @@ function fakeGraph(req, res, url, body) {
   calls.push({ svc: 'meta', method: req.method, path, query: Object.fromEntries(url.searchParams), body: parsed ?? (ctype.includes('multipart') ? '[multipart]' : body.toString()), auth: req.headers.authorization })
   if (req.method === 'GET' && path.startsWith('/media-bytes/')) { res.writeHead(200, { 'content-type': 'image/jpeg' }); return res.end(Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3])) }
   if (path === '/oauth/access_token') return send(res, 200, { access_token: 'BUSINESS_TOKEN_' + url.searchParams.get('code') })
+  if (req.method === 'GET' && path === '/PNID_CHECK') {
+    if (url.searchParams.get('fields') === 'health_status') {
+      return send(res, 200, { health_status: { can_send_message: 'BLOCKED', entities: [{ errors: [{ error_code: 133010 }] }] } })
+    }
+    return send(res, 200, { status: 'PENDING', platform_type: 'NOT_APPLICABLE', is_on_biz_app: false, code_verification_status: 'VERIFIED' })
+  }
+  if (path === '/WABA_CHECK/subscribed_apps' && req.method === 'GET') return send(res, 200, { data: [{ whatsapp_business_api_data: { id: '123' } }] })
   if (/\/messages$/.test(path) && req.method === 'POST') {
     if (parsed?.to === '910000000000') return send(res, 400, { error: { message: 'Recipient not on WhatsApp', code: 131026 } })
     if (parsed?.recipient) return send(res, 200, { recipient_id: parsed.recipient.id, message_id: 'ig_mid_' + (++wamid) })
@@ -264,13 +272,32 @@ function fakeGraph(req, res, url, body) {
   if (/\/message_templates$/.test(path)) return send(res, 200, { data: [] })
   if (/\/flows$/.test(path) && req.method === 'POST') return send(res, 200, { id: 'FLOW' + (++wamid), success: true, validation_errors: [] })
   if (/\/subscribed_apps$/.test(path)) return send(res, 200, { success: true })
-  if (/\/register$/.test(path)) return send(res, 200, { success: true })
+  if (/\/register$/.test(path)) {
+    registeredPhones.add(path.slice(0, -'/register'.length))
+    return send(res, 200, { success: true })
+  }
   if (path === '/WABA_MULTI/phone_numbers') return send(res, 200, { data: [{ id: 'PNID_FIRST' }, { id: 'PNID_SECOND' }] })
   if (path === '/WABA_PAGED/phone_numbers') return send(res, 200, { data: [{ id: 'PNID_FIRST' }], paging: { next: 'page2' } })
-  if (/\/phone_numbers$/.test(path) && req.method === 'GET') return send(res, 200, { data: [{ id: 'PNID_LOOKUP', display_phone_number: '+91 80192 38515' }] })
+  if (/\/phone_numbers$/.test(path) && req.method === 'GET') {
+    const waba = path.split('/')[1]
+    const id = waba === 'WABA_LOOK' ? 'PNID_LOOKUP' : waba === 'WABA_CHANGED' ? 'PNID_PENDING'
+      : waba.startsWith('WABA_PNID_') ? waba.slice(5) : waba.replace(/^WABA_/, 'PNID_')
+    return send(res, 200, { data: [{ id }] })
+  }
+  if (path === '/PNID_UNREGISTERED/smb_app_data') return send(res, 400, { error: { code: 133010, message: 'Account not registered' } })
+  if (path === '/PNID_SYNC_DECLINED/smb_app_data') return send(res, 400, { error: { code: 2593109, message: 'Contact sharing declined' } })
   if (/\/smb_app_data$/.test(path) && req.method === 'POST') return send(res, 200, { messaging_product: 'whatsapp', request_id: 'REQ_' + parsed?.sync_type })
   if (/\/events$/.test(path)) return send(res, 200, { events_received: 1 })
-  if (req.method === 'GET') return send(res, 200, { display_phone_number: '+91 90000 22222', verified_name: 'Test Shop', quality_rating: 'GREEN', name_status: 'APPROVED', whatsapp_business_manager_messaging_limit: 'TIER_2K' })
+  if (req.method === 'GET') {
+    const cloudOnly = ['/PNID_NEW', '/PNID_KEEP_APP', '/PNID_WITH_PIN', '/PNID_RECHECK', '/PNID_ALREADY_CLOUD'].includes(path)
+    const pending = (cloudOnly && path !== '/PNID_ALREADY_CLOUD' && !registeredPhones.has(path)) || path === '/PNID_PAIRING'
+      || path === '/PNID_RECHECK' || req.headers.authorization === 'Bearer BUSINESS_TOKEN_RECONNECT_PENDING'
+    return send(res, 200, {
+      display_phone_number: '+91 90000 22222', verified_name: 'Test Shop', quality_rating: 'GREEN', name_status: 'APPROVED', whatsapp_business_manager_messaging_limit: 'TIER_2K',
+      status: pending ? 'PENDING' : 'CONNECTED', platform_type: pending ? 'NOT_APPLICABLE' : 'CLOUD_API', is_on_biz_app: !cloudOnly,
+      code_verification_status: 'VERIFIED', is_pin_enabled: path === '/PNID_WITH_PIN',
+    })
+  }
   return send(res, 200, { success: true })
 }
 function fakeOther(req, res, url, body, svc) {

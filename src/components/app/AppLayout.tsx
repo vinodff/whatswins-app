@@ -40,7 +40,8 @@ export default function AppLayout() {
   const lapsed = org ? (org.plan === 'trial' ? !!org.trial_ends_at && new Date(org.trial_ends_at).getTime() < Date.now() : !!org.paid_until && new Date(org.paid_until).getTime() < Date.now() - 3 * 864e5) : false
   const trialDays = org?.trial_ends_at ? Math.max(0, Math.ceil((new Date(org.trial_ends_at).getTime() - Date.now()) / 864e5)) : null
   const primary = primaryNumber(accounts.rows)
-  const needsSetup = !accounts.loading && !accounts.error && !primary
+  const pending = !primary && accounts.rows.some(a => a.status === 'pending')
+  const needsSetup = !accounts.loading && !accounts.error && !primary && !pending
 
   const sidebar = (
     <div className="flex h-full flex-col bg-black text-white">
@@ -55,6 +56,7 @@ export default function AppLayout() {
           {accounts.loading ? 'Checking WhatsApp…' : accounts.error
             ? <Link to="/app/settings" className="underline">Check WhatsApp status</Link>
             : primary ? <Link to="/app/settings" className="truncate hover:underline">{primary.phone}</Link>
+              : pending ? <Link to="/app/settings" className="underline underline-offset-2">Check pending setup</Link>
               : <Link to="/app/onboarding" className="underline underline-offset-2">Connect your number</Link>}
         </div>
       </div>

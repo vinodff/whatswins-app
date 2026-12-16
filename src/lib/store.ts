@@ -168,6 +168,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 const changedTables: Record<string, TableName[]> = {
   'wa-onboard': ['wa_accounts'],
+  'wa-health': ['wa_accounts'],
   'wa-send': ['messages', 'conversations'],
   'wa-templates': ['templates'],
   'campaign-run': ['campaigns'],

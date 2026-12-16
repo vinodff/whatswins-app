@@ -41,6 +41,8 @@ export default function Onboarding() {
   const attempt = useRef<AbortController | null>(null)
   useEffect(() => () => attempt.current?.abort(), [])
   const [path, setPath] = useState<'coexist' | 'new'>('coexist')
+  const [notice, setNotice] = useState('')
+  const pinInput = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
   const { org } = useAuth()
   // Until Meta approves App Review, only workspaces with early access can connect (others would hit Meta's error).
@@ -64,8 +66,13 @@ export default function Onboarding() {
 
   async function start() {
     if (pending || attempt.current) return
+    if (pinInput.current && !pinInput.current.reportValidity()) return
+    // Returning from Facebook can remount the input while the workspace refreshes.
+    const registrationPin = path === 'new' ? pinInput.current?.value : undefined
+    if (pinInput.current) pinInput.current.value = ''
     const controller = new AbortController()
     attempt.current = controller
+    setNotice('')
     setBusy(true)
     try {
       if (supabase) {
@@ -74,8 +81,15 @@ export default function Onboarding() {
           config_id: CONFIG_ID, response_type: 'code', override_default_response_type: true,
           extras: { setup: {}, sessionInfoVersion: '3', ...(path === 'coexist' ? { featureType: 'whatsapp_business_app_onboarding' } : {}) },
         }), window, controller.signal)
-        const result = await invoke<{ connected: boolean }>('wa-onboard', { ...signup, coexistence: path === 'coexist' })
-        if (!result?.connected) throw new Error('Connection was not confirmed. Check WhatsApp in Settings.')
+        const coexistence = signup.signup_event === 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING'
+        const result = await invoke<{ connected: boolean; reason?: string }>('wa-onboard', {
+          ...signup, coexistence, new_number: path === 'new',
+          ...(path === 'new' && !coexistence ? { registration_pin: registrationPin } : {}),
+        })
+        if (!result?.connected) {
+          if (!controller.signal.aborted) setNotice(result?.reason || 'Connection was not confirmed. Check WhatsApp in Settings.')
+          return
+        }
       } else {
         const n = rows.length + 1
         await db.insert('wa_accounts', { display_name: 'My Business', phone: '+91 90000 ' + (10000 + n), waba_id: 'demo-' + n, phone_number_id: 'sample-' + n, quality: 'green', messaging_tier: '250 / day', verified_name_status: 'pending', status: 'connected', coexistence: path === 'coexist' })
@@ -87,6 +101,7 @@ export default function Onboarding() {
     } catch (e) {
       if (!controller.signal.aborted) toast(e instanceof Error ? e.message : 'Signup failed', 'error')
     } finally {
+      if (pinInput.current) pinInput.current.value = ''
       attempt.current = null
       if (!controller.signal.aborted) setBusy(false)
     }
@@ -105,7 +120,7 @@ export default function Onboarding() {
       {adding && <p className="mb-4 rounded-xl bg-bubble px-4 py-3 text-forest"><Check className="mr-1 inline" size={18} />{primary.phone} is connected. <Link className="font-semibold underline" to="/app/settings">Back to your numbers</Link></p>}
       <div className="grid gap-3 sm:grid-cols-2">
         {([['coexist', Smartphone, 'Use my current number', 'Keep using the WhatsApp Business app on your phone. ConvoWins adds the team inbox and automation.'], ['new', Laptop, 'Use a new number', 'Best for high volume: up to 80 messages a second and every API feature.']] as const).map(([v, Icon, t, d]) => (
-          <button key={v} disabled={busy} onClick={() => setPath(v)} aria-pressed={path === v} className={clsx('rounded-2xl border-2 bg-white p-5 text-left', path === v ? 'border-forest' : 'border-line')}>
+          <button key={v} disabled={busy} onClick={() => { setPath(v); setNotice('') }} aria-pressed={path === v} className={clsx('rounded-2xl border-2 bg-white p-5 text-left', path === v ? 'border-forest' : 'border-line')}>
             <Icon className="text-leaf" /><div className="mt-2 text-lg font-bold">{t}</div><p className="mt-1 text-ink-2">{d}</p>
           </button>
         ))}
@@ -117,7 +132,13 @@ export default function Onboarding() {
             <li key={t} className="flex gap-4"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-forest font-bold text-white">{i + 1}</span><div><div className="font-semibold">{t}</div><div className="text-ink-2">{d}</div></div></li>
           ))}
         </ol>
+        {supabase && !pending && path === 'new' && <div className="mt-5">
+          <label htmlFor="registration-pin" className="block font-semibold">Choose a six-digit PIN for the new number</label>
+          <p className="mt-1 text-sm text-ink-2" id="registration-pin-help">Meta uses this PIN for two-step verification on first registration. Save it somewhere safe. Existing PINs stay unchanged.</p>
+          <input ref={pinInput} id="registration-pin" className="field mt-2 max-w-52" type="password" inputMode="numeric" required pattern="[0-9]{6}" maxLength={6} autoComplete="new-password" aria-describedby="registration-pin-help" disabled={busy} />
+        </div>}
         <Button size="lg" className="mt-6" disabled={busy || pending} onClick={start}>{busy ? 'Waiting for Meta…' : checking ? 'Checking access…' : 'Continue with Facebook'}</Button>
+        {notice && <p role="alert" className="mt-3 rounded-xl bg-mist p-4">{notice} <Link className="font-semibold underline" to="/app/settings">Check number in Settings</Link></p>}
         {gated && access === 'error' ? <p role="alert" className="mt-3">Could not check signup access. <button className="underline" onClick={() => { setAccess('loading'); setRetry((n) => n + 1) }}>Try again</button></p> : pending && !checking && <p className="mt-3 rounded-xl bg-black/[.05] px-3 py-2 text-sm">{WHATSAPP_PENDING_NOTE} We’ll email you when it opens.</p>}
         {!supabase && <p className="mt-3 text-sm text-ink-3">Sample workspace: this connects a sample number.</p>}
       </Panel>

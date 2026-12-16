@@ -48,7 +48,7 @@ try {
     callback({ authResponse: { code: 'local-code' } })
     setTimeout(() => window.dispatchEvent(new MessageEvent('message', {
       origin: 'https://www.facebook.com',
-      data: { type: 'WA_EMBEDDED_SIGNUP', event: 'FINISH', data: { waba_id: '111', phone_number_id: '222' } },
+      data: { type: 'WA_EMBEDDED_SIGNUP', event: 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING', data: { waba_id: '111', phone_number_id: '222' } },
     })), 10)
   } }; window.fbAsyncInit()`
 
@@ -98,7 +98,15 @@ try {
         if (url.searchParams.get('org_id') !== 'eq.' + org.id) return respond({ message: 'Missing workspace filter' }, 400)
         if (failRead) return respond({ message: 'Test read failure' }, 403)
         return respond(connected ? [{ ...account, id: 'inactive', status: 'disconnected', phone: 'Inactive' }, account] : [])
+      case '/functions/v1/whatswins/wa-health':
+        assert.equal(request.postDataJSON().account_id, account.id)
+        return respond({ status: 'CONNECTED', platform: 'CLOUD_API', phoneApp: true, messaging: 'AVAILABLE', codes: [], subscribed: true })
       case '/functions/v1/whatswins/wa-onboard': {
+        const signup = request.postDataJSON()
+        assert.equal(signup.signup_event, 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING')
+        assert.equal(signup.coexistence, true)
+        assert.equal(signup.new_number, false)
+        assert.ok(!('registration_pin' in signup))
         const { code, waba_id, phone_number_id } = request.postDataJSON()
         if (code !== 'local-code' || waba_id !== '111' || phone_number_id !== '222') return respond({ error: 'Incomplete signup' }, 400)
         connected = true
@@ -157,6 +165,11 @@ try {
   await page.getByText('connected', { exact: true }).waitFor()
   await noPrompt()
   console.log('✓ Reload, stale signup links, failed reads and retries preserve the correct account state')
+
+  await byRole('button', 'Check connection with Meta').click()
+  await page.getByText(/Meta status: CONNECTED.*Messaging: AVAILABLE.*Webhook subscription: Active/).waitFor()
+  await noPrompt()
+  console.log('✓ Number health shows the response from Meta and preserves active setup')
 
   await byRole('link', 'Add another number').click()
   await byRole('heading', 'Add another WhatsApp number').waitFor()

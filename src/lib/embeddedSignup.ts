@@ -1,4 +1,9 @@
-type Session = { waba_id: string; phone_number_id?: string; business_id?: string }
+type Session = {
+  waba_id: string
+  phone_number_id?: string
+  business_id?: string
+  signup_event: 'FINISH' | 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING'
+}
 type LoginResult = { authResponse?: { code?: string } }
 type Login = (callback: (result: LoginResult) => void) => void
 type SignupMessage = { origin: string; data: unknown }
@@ -7,10 +12,10 @@ function readSession(event: SignupMessage): Session | null {
   if (!/^https:\/\/(?:[a-z0-9-]+\.)*facebook\.com$/i.test(event.origin)) return null
   try {
     const message = typeof event.data === 'string' ? JSON.parse(event.data) : event.data
-    if (message?.type !== 'WA_EMBEDDED_SIGNUP' || !/^FINISH(?:_|$)/.test(message.event)) return null
+    if (message?.type !== 'WA_EMBEDDED_SIGNUP' || !['FINISH', 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING'].includes(message.event)) return null
     const { waba_id, phone_number_id, business_id } = message.data ?? {}
     if (!waba_id) return null
-    return { waba_id, phone_number_id, business_id }
+    return { waba_id, phone_number_id, business_id, signup_event: message.event }
   } catch { return null }
 }
 
