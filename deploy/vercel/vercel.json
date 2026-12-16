@@ -18,19 +18,19 @@
   "rewrites": [
     {
       "source": "/app",
-      "destination": "/shell.html"
+      "destination": "/shell"
     },
     {
       "source": "/app/:path*",
-      "destination": "/shell.html"
+      "destination": "/shell"
     },
     {
       "source": "/forgot-password",
-      "destination": "/shell.html"
+      "destination": "/shell"
     },
     {
       "source": "/:path*",
-      "destination": "/shell.html"
+      "destination": "/shell"
     }
   ],
   "headers": [

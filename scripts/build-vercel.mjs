@@ -24,11 +24,11 @@ const config = {
   ],
   rewrites: [
     // App pages load the plain shell; public pages are pre-built HTML files.
-    { source: '/app', destination: '/shell.html' },
-    { source: '/app/:path*', destination: '/shell.html' },
-    { source: '/forgot-password', destination: '/shell.html' },
+    { source: '/app', destination: '/shell' },
+    { source: '/app/:path*', destination: '/shell' },
+    { source: '/forgot-password', destination: '/shell' },
     // Anything else that isn't a file: let the app show its not-found page.
-    { source: '/:path*', destination: '/shell.html' },
+    { source: '/:path*', destination: '/shell' },
   ],
   headers: [
     { source: '/assets/(.*)', headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }] },
