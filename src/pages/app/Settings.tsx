@@ -5,11 +5,16 @@ import { Link } from 'react-router-dom'
 import { PLANS } from '../../content'
 import { aiStatus, aiTestAgent, buyPlan, inviteTeammate, live, planUsage, type AiStatus, type PlanUsage } from '../../lib/actions'
 import { useAuth } from '../../lib/auth'
+import { CHECKOUT_OPEN, TRIAL_NOTE } from '../../lib/launch'
+import { supabase } from '../../lib/supabase'
 import { inr } from '../../lib/format'
 import { db, useTable } from '../../lib/store'
 import type { TeamMember } from '../../lib/types'
 import { feeTotal, useAnalytics } from '../../lib/useAnalytics'
 import { Avatar, Badge, Button, PageHeader, Panel, Tabs, Toggle, useToast } from '../../components/ui'
+
+/** In a live workspace, plan checkout stays closed until the Razorpay keys are set (see lib/launch). */
+const checkoutClosed = !!supabase && !CHECKOUT_OPEN
 
 type Tab = 'number' | 'team' | 'hours' | 'ai' | 'replies' | 'billing'
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -271,10 +276,11 @@ function BillingTab() {
             <div key={p.id} className={clsx('flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3', org?.plan === p.id ? 'border-forest bg-bubble/40' : 'border-line')}>
               <span><b>{p.name}</b><span className="block text-sm text-ink-3">{p.seats}</span></span>
               <span className="ml-auto font-semibold tabular-nums">{inr(billing === 'monthly' ? p.monthly.INR! : p.yearly.INR!)}<span className="text-sm font-normal text-ink-3">/{billing === 'monthly' ? 'mo' : 'yr'}</span></span>
-              <Button size="sm" variant={org?.plan === p.id ? 'outline' : 'primary'} disabled={!!busy} onClick={() => buy(p.id)}>{busy === p.id ? 'Opening…' : org?.plan === p.id ? 'Renew' : 'Choose'}</Button>
+              <Button size="sm" variant={org?.plan === p.id ? 'outline' : 'primary'} disabled={!!busy || checkoutClosed} onClick={() => buy(p.id)}>{busy === p.id ? 'Opening…' : org?.plan === p.id ? 'Renew' : 'Choose'}</Button>
             </div>
           ))}
         </div>
+        {checkoutClosed && <p className="mt-3 rounded-xl bg-black/[.05] px-3 py-2 text-sm">{TRIAL_NOTE}</p>}
         <p className="mt-3 text-sm text-ink-3">Payments are processed by Razorpay (UPI, cards, net banking). Prices are the full amounts; no GST is added.</p>
       </Panel>
       <Panel className="p-6">

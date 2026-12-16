@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom'
 import { COMPARE_ROWS, FAQS, META_RATES, PLANS, TRIAL_DAYS, type Currency } from '../../content'
 import { Tabs } from '../../components/ui'
 import { Faq, FinalBand, PageHero, Reveal, usePageTitle } from '../../components/marketing/kit'
-import { CHECKOUT_NOTE, PRELAUNCH } from '../../lib/launch'
+import { CHECKOUT_NOTE, CHECKOUT_OPEN, PRELAUNCH, TRIAL_NOTE } from '../../lib/launch'
 
 type Billing = 'monthly' | 'yearly'
 type CurOpt = Currency | 'AED' | 'GBP' | 'EUR'
@@ -22,7 +22,7 @@ export default function Pricing() {
 
   return (
     <>
-      <PageHero label="Pricing" title="Simple plans. Meta fees at cost." sub={PRELAUNCH ? `${CHECKOUT_NOTE} Prices are in rupees with no GST added.` : `Every plan includes the official Cloud API setup and a ${TRIAL_DAYS}-day free trial. Prices are in rupees with no GST added.`}>
+      <PageHero label="Pricing" title="Simple plans. Meta fees at cost." sub={PRELAUNCH ? `${CHECKOUT_NOTE} Prices are in rupees with no GST added.` : `Every plan includes the official Cloud API setup and a ${TRIAL_DAYS}-day free trial. Prices are in rupees with no GST added.${CHECKOUT_OPEN ? '' : ` ${TRIAL_NOTE}`}`}>
         <div className="mt-9 flex flex-wrap items-center gap-3">
           <div className="rounded-full bg-black/[.06] p-1">
             {(['monthly', 'yearly'] as Billing[]).map((b) => (

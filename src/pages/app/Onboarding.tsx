@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom'
 import { db, invoke, useTable } from '../../lib/store'
 import { supabase } from '../../lib/supabase'
 import { Button, PageHeader, Panel, useToast } from '../../components/ui'
+import { WHATSAPP_PENDING_NOTE } from '../../lib/launch'
 
 /*
   Connects a WhatsApp number with Meta Embedded Signup (v4).
@@ -14,6 +15,8 @@ import { Button, PageHeader, Panel, useToast } from '../../components/ui'
 
 const APP_ID = import.meta.env.VITE_META_APP_ID as string | undefined
 const CONFIG_ID = import.meta.env.VITE_META_CONFIG_ID as string | undefined
+/** A live workspace without Meta app keys can't connect a number yet (Meta approval pending). Only the sample workspace fakes it. */
+const PENDING = !!supabase && !(APP_ID && CONFIG_ID)
 
 declare global { interface Window { FB?: { init: (o: object) => void; login: (cb: (r: { authResponse?: { code?: string } }) => void, o: object) => void }; fbAsyncInit?: () => void } }
 
@@ -36,6 +39,7 @@ export default function Onboarding() {
   const connected = accounts.some((a) => a.status === 'connected')
 
   async function start() {
+    if (PENDING) return
     setBusy(true)
     try {
       if (supabase && APP_ID && CONFIG_ID) {
@@ -92,8 +96,9 @@ export default function Onboarding() {
             <li key={t} className="flex gap-4"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-forest font-bold text-white">{i + 1}</span><div><div className="font-semibold">{t}</div><div className="text-ink-2">{d}</div></div></li>
           ))}
         </ol>
-        <Button size="lg" className="mt-6" disabled={busy} onClick={start}>{busy ? 'Waiting for Meta…' : 'Continue with Facebook'}</Button>
-        {!(APP_ID && CONFIG_ID) && <p className="mt-3 text-sm text-ink-3">Meta app keys aren’t set, so this connects a sample number. Add VITE_META_APP_ID and VITE_META_CONFIG_ID to use real Embedded Signup.</p>}
+        <Button size="lg" className="mt-6" disabled={busy || PENDING} onClick={start}>{busy ? 'Waiting for Meta…' : 'Continue with Facebook'}</Button>
+        {PENDING && <p className="mt-3 rounded-xl bg-black/[.05] px-3 py-2 text-sm">{WHATSAPP_PENDING_NOTE} We’ll email you when it opens.</p>}
+        {!supabase && <p className="mt-3 text-sm text-ink-3">Sample workspace: this connects a sample number.</p>}
       </Panel>
       <Panel className="mt-6 p-6">
         <h2 className="text-lg font-bold">To unlock higher limits</h2>

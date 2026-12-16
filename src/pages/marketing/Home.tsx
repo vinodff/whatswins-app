@@ -6,7 +6,7 @@ import { FAQS, PLANS, TRIAL_DAYS } from '../../content'
 import { CountUp } from '../../components/marketing/devices'
 import { useMagnet, useMedia, useReducedMotion, useTween, useVisible } from '../../components/marketing/motion'
 import { Faq, FinalBand, Marquee, PRIMARY_CTA, Reveal, SplitTitle, usePageTitle } from '../../components/marketing/kit'
-import { CHECKOUT_NOTE, PRELAUNCH, PRELAUNCH_NOTE } from '../../lib/launch'
+import { CHECKOUT_NOTE, CHECKOUT_OPEN, PRELAUNCH, PRELAUNCH_NOTE, TRIAL_NOTE, WHATSAPP_LIVE } from '../../lib/launch'
 import { TryIt } from '../../components/marketing/TryIt'
 import { Bento } from '../../components/marketing/Bento'
 import { AgentStory, BookingStory, BroadcastStory, FollowupStory, HeroStory, InboxStory } from '../../components/marketing/stories'
@@ -78,9 +78,9 @@ function Hero() {
             <Link ref={cta} to="/signup" className="mk-btn">{PRIMARY_CTA}</Link>
             <a href="#try" className="mk-btn mk-btn-line">Try the AI agent</a>
           </div>
-          {PRELAUNCH && <p className="mk-load mt-5 max-w-[34em] text-[15px] text-grey" style={{ animationDelay: '700ms' }}>{PRELAUNCH_NOTE} Explore the full product in a free sample workspace.</p>}
+          {(PRELAUNCH || !WHATSAPP_LIVE) && <p className="mk-load mt-5 max-w-[34em] text-[15px] text-grey" style={{ animationDelay: '700ms' }}>{PRELAUNCH_NOTE} {PRELAUNCH ? 'Explore the full product in a free sample workspace.' : 'You can sign up and set up your workspace today.'}</p>}
           <ul className="mk-load mt-9 flex flex-wrap gap-x-6 gap-y-2 text-[15px] font-medium" style={{ animationDelay: '760ms' }}>
-            {(PRELAUNCH ? ['Official Meta Cloud API', 'Free sample workspace', 'No card needed'] : ['Official Meta Cloud API', 'No card to start', 'Live in under 30 minutes']).map((t) => (
+            {(PRELAUNCH ? ['Official Meta Cloud API', 'Free sample workspace', 'No card needed'] : ['Official Meta Cloud API', 'No card to start', WHATSAPP_LIVE ? 'Live in under 30 minutes' : `${TRIAL_DAYS}-day free trial`]).map((t) => (
               <li key={t} className="flex items-center gap-2"><span className="grid h-5 w-5 place-items-center rounded-full bg-black text-lime"><Check size={13} strokeWidth={3.5} /></span>{t}</li>
             ))}
           </ul>
@@ -308,7 +308,7 @@ function PricingTeaser() {
           <div>
             <Reveal as="p" className="mk-label mb-5">Pricing</Reveal>
             <SplitTitle text="Plans that cost less than one lost order" className="mk-h2 max-w-[15ch]" />
-            {PRELAUNCH && <p className="mt-5 max-w-xl rounded-2xl bg-paper px-5 py-4 text-[16px]">{CHECKOUT_NOTE}</p>}
+            {(PRELAUNCH || !CHECKOUT_OPEN) && <p className="mt-5 max-w-xl rounded-2xl bg-paper px-5 py-4 text-[16px]">{PRELAUNCH ? CHECKOUT_NOTE : TRIAL_NOTE}</p>}
           </div>
           <Reveal className="flex flex-wrap items-center gap-3">
             <div className="relative grid grid-cols-2 rounded-full bg-paper p-1" role="group" aria-label="Billing">

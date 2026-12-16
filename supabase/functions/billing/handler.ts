@@ -30,7 +30,7 @@ export default async function handler(req: Request): Promise<Response> {
     if (me.role === 'agent') return json({ error: 'Only owners and admins can change the plan' }, 403)
     const b = await req.json()
     const keyId = Deno.env.get('RAZORPAY_KEY_ID') ?? '', keySecret = Deno.env.get('RAZORPAY_KEY_SECRET') ?? ''
-    if (!keyId || !keySecret) return json({ error: 'Billing is not configured yet (RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET)' }, 400)
+    if (!keyId || !keySecret) return json({ error: 'Checkout isn’t open yet. Your free trial continues; email support@convowins.live to upgrade.' }, 400)  // set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET to open it
     const db = admin()
     if (b.action === 'create_order') {
       const price = PRICES[b.plan]

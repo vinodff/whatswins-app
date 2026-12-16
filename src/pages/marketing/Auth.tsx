@@ -5,7 +5,7 @@ import { TRIAL_DAYS } from '../../content'
 import { useAuth } from '../../lib/auth'
 import { Button } from '../../components/ui'
 import { MkLogo, usePageTitle } from '../../components/marketing/kit'
-import { PRELAUNCH, PRELAUNCH_NOTE } from '../../lib/launch'
+import { PRELAUNCH, PRELAUNCH_NOTE, WHATSAPP_LIVE, WHATSAPP_PENDING_NOTE } from '../../lib/launch'
 
 function Shell({ title, sub, children }: { title: string; sub: ReactNode; children: ReactNode }) {
   const { demo } = useAuth()
@@ -34,7 +34,15 @@ function Shell({ title, sub, children }: { title: string; sub: ReactNode; childr
   )
 }
 
+/** Google sign-in shows only once it's turned on in Supabase (Auth > Providers > Google); then build with VITE_GOOGLE_SIGNIN=true. */
+const GOOGLE_SIGNIN = import.meta.env.VITE_GOOGLE_SIGNIN === 'true'
+
 function GoogleButton() {
+  if (!GOOGLE_SIGNIN) return null
+  return <GoogleButtonInner />
+}
+
+function GoogleButtonInner() {
   const { signInWithGoogle } = useAuth()
   const nav = useNavigate()
   const [err, setErr] = useState('')
@@ -72,6 +80,7 @@ export function Login() {
 }
 
 function LoginForm() {
+  usePageTitle('Log in')
   const { signIn, user } = useAuth()
   const nav = useNavigate()
   const [err, setErr] = useState('')
@@ -105,6 +114,7 @@ export function Signup() {
 }
 
 function SignupForm() {
+  usePageTitle('Start your free trial')
   const { signUp, user } = useAuth()
   const nav = useNavigate()
   const [params] = useSearchParams()
@@ -129,7 +139,7 @@ function SignupForm() {
     return <Shell title="Check your email" sub={<>We sent a confirmation link to <b>{confirm}</b>. Open it to finish creating your workspace.</>}><Link to="/login" className="font-semibold text-forest underline">Back to log in</Link></Shell>
   }
   return (
-    <Shell title={`Start your ${TRIAL_DAYS}-day free trial`} sub={<>{plan ? <>You picked the <b className="capitalize">{plan}</b> plan; you won’t be charged during the trial. </> : null}Already have an account? <Link to="/login" className="font-semibold text-forest underline">Log in</Link></>}>
+    <Shell title={`Start your ${TRIAL_DAYS}-day free trial`} sub={<>{plan ? <>You picked the <b className="capitalize">{plan}</b> plan; you won’t be charged during the trial. </> : null}Already have an account? <Link to="/login" className="font-semibold text-forest underline">Log in</Link>{!WHATSAPP_LIVE && <span className="mt-3 block rounded-xl bg-black/[.05] px-3 py-2 text-sm">{WHATSAPP_PENDING_NOTE}</span>}</>}>
       <GoogleButton />
       <form onSubmit={submit} className="space-y-4">
         <label className="block"><span className="label">Your name</span><input name="name" required autoComplete="name" className="field" /></label>

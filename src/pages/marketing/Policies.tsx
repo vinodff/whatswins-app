@@ -5,7 +5,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { usePageTitle } from '../../components/marketing/kit'
 import { PLANS } from '../../content'
-import { CHECKOUT_NOTE, CONTACT, LEGAL, PRELAUNCH } from '../../lib/launch'
+import { CHECKOUT_NOTE, CHECKOUT_OPEN, CONTACT, LEGAL, PRELAUNCH, TRIAL_NOTE } from '../../lib/launch'
 
 const A = ({ to, children }: { to: string; children: ReactNode }) => <Link to={to} className="font-semibold text-black underline underline-offset-4">{children}</Link>
 const tel = CONTACT.phone.replace(/\s/g, '')
@@ -69,7 +69,7 @@ export function Services() {
   usePageTitle('Products and services')
   return (
     <PolicyPage title="Products and services" sections={[
-      ['What ConvoWins offers', <>ConvoWins is online software (software as a service) for businesses that sell and support customers on WhatsApp. Customers buy a subscription plan, billed monthly or yearly, and use the software in their ConvoWins workspace in a web browser. There are no physical goods. {PRELAUNCH && CHECKOUT_NOTE}</>],
+      ['What ConvoWins offers', <>ConvoWins is online software (software as a service) for businesses that sell and support customers on WhatsApp. Customers buy a subscription plan, billed monthly or yearly, and use the software in their ConvoWins workspace in a web browser. There are no physical goods. {PRELAUNCH ? CHECKOUT_NOTE : !CHECKOUT_OPEN && TRIAL_NOTE}</>],
       ['Prices', 'All prices are in Indian rupees (₹). Plan prices are the full amounts charged; no GST is added. Meta, the owner of WhatsApp, charges its per-message fees separately from the ConvoWins plan.'],
     ]}>
       <div className="mt-10 grid gap-4 sm:grid-cols-2">
