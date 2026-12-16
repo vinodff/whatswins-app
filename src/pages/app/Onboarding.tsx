@@ -53,30 +53,40 @@ export default function Onboarding() {
     try {
       if (supabase && APP_ID && CONFIG_ID) {
         await loadFbSdk()
-        let session: { waba_id?: string; phone_number_id?: string } = {}
+        let session: { waba_id?: string; phone_number_id?: string; business_id?: string } = {}
         const onMsg = (ev: MessageEvent) => {
           if (!String(ev.origin).endsWith('facebook.com')) return
-          try { const d = JSON.parse(ev.data); if (d.type === 'WA_EMBEDDED_SIGNUP' && d.data) session = d.data } catch { /* not ours */ }
+          try {
+            const d = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data
+            // FINISH, FINISH_ONLY_WABA or FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING carry the account ids; CANCEL and ERROR don't
+            if (d?.type === 'WA_EMBEDDED_SIGNUP' && String(d.event ?? '').startsWith('FINISH') && d.data) session = d.data
+          } catch { /* not ours */ }
         }
-        window.addEventListener('message', onMsg)
-        window.FB!.login(async (r) => {
+        const finish = async (code: string | undefined) => {
           window.removeEventListener('message', onMsg)
-          const code = r.authResponse?.code
           if (!code) { toast('Signup was closed before finishing', 'error'); setBusy(false); return }
           try { await invoke('wa-onboard', { code, ...session, coexistence: path === 'coexist' }); toast('Number connected'); nav('/app') }
           catch (e) { toast(e instanceof Error ? e.message : 'Could not connect the number', 'error') }
           setBusy(false)
-        }, {
-          config_id: CONFIG_ID, response_type: 'code', override_default_response_type: true,
-          extras: { setup: {}, sessionInfoVersion: '3', ...(path === 'coexist' ? { featureType: 'whatsapp_business_app_onboarding' } : {}) },
-        })
+        }
+        window.addEventListener('message', onMsg)
+        try {
+          // The Facebook SDK refuses async callbacks ("Expression is of type asyncfunction, not function"), so pass a plain one.
+          window.FB!.login((r) => { void finish(r.authResponse?.code) }, {
+            config_id: CONFIG_ID, response_type: 'code', override_default_response_type: true,
+            extras: { setup: {}, sessionInfoVersion: '3', ...(path === 'coexist' ? { featureType: 'whatsapp_business_app_onboarding' } : {}) },
+          })
+        } catch (e) {
+          window.removeEventListener('message', onMsg)
+          throw e
+        }
         return
       }
       // demo: pretend Meta returned a connected number
       await new Promise((r) => setTimeout(r, 1200))
       if (!connected) await db.insert('wa_accounts', { display_name: 'My Business', phone: '+91 90000 10001', waba_id: '1029384757', phone_number_id: '5647382911', quality: 'green', messaging_tier: '250 / day', verified_name_status: 'pending', status: 'connected', coexistence: path === 'coexist' })
       toast('Number connected (demo)'); nav('/app')
-    } catch (e) { toast(e instanceof Error ? e.message : 'Signup failed', 'error') }
+    } catch (e) { toast(e instanceof Error ? e.message : 'Signup failed', 'error'); setBusy(false) }
     finally { if (!supabase) setBusy(false) }
   }
 
