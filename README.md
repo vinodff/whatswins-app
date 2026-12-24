@@ -84,7 +84,8 @@ supabase functions deploy whatswins --no-verify-jwt
 
 6. In the Meta app's WhatsApp configuration, set the callback URL to `https://<project-ref>.supabase.co/functions/v1/whatswins/wa-webhook`, use the same verify token, and subscribe to `messages`, `message_template_status_update`, `phone_number_quality_update`, `user_preferences` and (for numbers that also use the WhatsApp Business app) `smb_message_echoes`. For Instagram DMs, subscribe the Instagram `messages` field to the same URL.
 7. For plan billing, add a Razorpay webhook to `https://<project-ref>.supabase.co/functions/v1/whatswins/razorpay-webhook?org=platform` with the `payment.captured` event.
-8. Add `VITE_META_APP_ID` and `VITE_META_CONFIG_ID` to `.env.local`. **Connect your WhatsApp number** then opens Meta's real signup window. It only works in desktop browsers.
+8. Add `VITE_META_APP_ID` and `VITE_META_CONFIG_ID` to `.env.local`. ConvoWins uses a separate Embedded Signup configuration for WhatsApp Business app pairing. Set `VITE_META_PAIRING_CONFIG_ID` to override it. Keep `VITE_WHATSAPP_OPEN=false` for the pilot. The signup button is available to owners or admins of workspaces with `feature_access.whatsapp_connect`. The server checks workspace roles independently. See [Meta's pairing guide](https://developers.facebook.com/documentation/business-messaging/whatsapp/embedded-signup/onboarding-business-app-users/).
+9. Test onboarding with `node tests/ui/signup.mjs` and `node tests/ui/signup.mjs --open`. Both use simulated accounts. For a real pilot, confirm the customer controls the portfolio that owns their number. Stop if Meta skips phone approval. Never use new-number registration to recover a phone-app number.
 
 ### Turn on the scheduler
 

@@ -3,6 +3,7 @@ import { Plus, Sparkles, Trash } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useWhatsApp } from '../../lib/whatsapp'
+import { pairingBlocked, pairingHelp } from '../../lib/embeddedSignup'
 import { ConnectionNotice } from '../../components/app/ConnectionNotice'
 import { PLANS } from '../../content'
 import { aiStatus, aiTestAgent, buyPlan, inviteTeammate, live, planUsage, type AiStatus, type PlanUsage } from '../../lib/actions'
@@ -77,7 +78,7 @@ function NumberTab() {
         <Panel key={a.id} className="p-6">
           <div className="flex flex-wrap items-center gap-3"><h2 className="text-xl font-bold">{a.display_name}</h2><Badge tone={a.status === 'connected' ? 'green' : 'amber'} className="capitalize">{a.status}</Badge>{a.coexistence && a.status === 'connected' && <Badge tone="blue">Also on WhatsApp Business app</Badge>}</div>
           <p className="mt-1 text-lg tabular-nums">{a.phone}</p>
-          {a.status === 'pending' && <p className="mt-3 rounded-xl bg-mist p-4 text-ink-2">WhatsApp setup is incomplete. {a.coexistence ? 'Choose “Use my current number” and approve the connection in WhatsApp Business on your phone. Keep the app installed.' : 'Finish setup with Meta before sending or receiving messages.'} <Link className="font-semibold underline" to={primary ? '/app/onboarding?add=1' : '/app/onboarding'}>Resume setup</Link></p>}
+          {a.status === 'pending' && <p className="mt-3 rounded-xl bg-mist p-4 text-ink-2">{a.coexistence ? 'Phone approval is pending. Check the connection before repeating signup. Keep WhatsApp Business installed.' : 'Finish setup with Meta before sending or receiving messages.'} <Link className="font-semibold underline" to={primary ? '/app/onboarding?add=1' : '/app/onboarding'}>Resume setup</Link></p>}
           {a.status === 'connected' && <dl className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <div><dt className="text-sm text-ink-3">Quality rating</dt><dd className="mt-1 flex items-center gap-2 font-semibold"><span className={clsx('h-3 w-3 rounded-full', { green: 'bg-leaf', yellow: 'bg-marigold', red: 'bg-rose' }[a.quality])} />{a.quality === 'green' ? 'High' : a.quality === 'yellow' ? 'Medium' : 'Low'}</dd></div>
             <div><dt className="text-sm text-ink-3">Messaging limit</dt><dd className="mt-1 font-semibold">{a.messaging_tier} new customers</dd></div>
@@ -86,7 +87,7 @@ function NumberTab() {
           </dl>}
           {canCheck && a.status !== 'disconnected' && <div className="mt-4 space-y-3">
             <Button variant="outline" disabled={!!checking} onClick={() => void check(a.id)}>{checking === a.id ? 'Checking with Meta…' : 'Check connection with Meta'}</Button>
-            {results[a.id] && <HealthResult result={results[a.id]} />}
+            {results[a.id] && <HealthResult result={results[a.id]} keepApp={a.coexistence} />}
           </div>}
           {a.status === 'connected' && <p className="mt-5 rounded-xl bg-mist px-4 py-3 text-[15px] text-ink-2">Keep quality high by messaging only people who opted in. ConvoWins stops marketing messages to anyone who replies STOP.</p>}
         </Panel>
@@ -96,8 +97,9 @@ function NumberTab() {
   )
 }
 
-function HealthResult({ result }: { result: MetaHealth | string }) {
+function HealthResult({ result, keepApp }: { result: MetaHealth | string; keepApp: boolean }) {
   if (typeof result === 'string') return <p role="alert" className="text-rose">{result}</p>
+  const unpaired = pairingBlocked(keepApp, result)
   const details = [
     `Meta status: ${result.status}`,
     result.platform && `Platform: ${result.platform}`,
@@ -107,13 +109,18 @@ function HealthResult({ result }: { result: MetaHealth | string }) {
     `Webhook subscription: ${result.subscribed === null ? 'Not confirmed' : result.subscribed ? 'Active' : 'Missing'}`,
   ]
   return <div role="status" className="space-y-1 text-sm text-ink-2">
+    {unpaired && <p className="rounded-xl bg-mist p-3"><strong>Number verified. Phone pairing missing (141000).</strong> {pairingHelp}</p>}
+    {result.codes.includes(141010) && <p>Business verification applies to the portfolio that owns this number. Check that portfolio in Meta Security Centre. Phone pairing is a separate step.</p>}
+    <details open={!unpaired}>
+    <summary className="cursor-pointer font-semibold">Technical details from Meta</summary>
     <p>{details.filter(Boolean).join(' · ')}</p>
     {result.codes.length > 0 && <p>Meta error codes: {result.codes.join(', ')}</p>}
     {result.issues?.map((issue, i) => (
       <p key={`${issue.code}-${i}`} className="break-words pt-1">
-        <strong>{issue.code}{issue.severity ? ` · ${issue.severity}` : ''}</strong> {issue.description} {issue.suggestion}
+        <strong>{issue.code}{issue.severity ? ` · ${issue.severity}` : ''}</strong> {issue.description} {keepApp && issue.code === 141000 ? '' : issue.suggestion}
       </p>
     ))}
+    </details>
     {result.codes.includes(131031) && <p>Business account locked. Check Meta Business Support Home for review options.</p>}
     {result.codes.includes(133010) && <p>Meta has not registered the number for messaging.</p>}
   </div>

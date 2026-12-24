@@ -8,6 +8,35 @@ type LoginResult = { authResponse?: { code?: string } }
 type Login = (callback: (result: LoginResult) => void) => void
 type SignupMessage = { origin: string; data: unknown }
 
+export type SignupPath = 'coexist' | 'new'
+
+// The public login configuration belongs to the ConvoWins app only.
+export function phonePairingId(appId?: string, override?: string) {
+  return override?.trim() || (appId === '2491257631403796' ? '1210274011436739' : undefined)
+}
+
+export function signupOptions(path: SignupPath, configId: string, pairingId?: string) {
+  return {
+    config_id: path === 'coexist' ? pairingId?.trim() || configId : configId,
+    response_type: 'code',
+    override_default_response_type: true,
+    extras: {
+      setup: {},
+      version: 'v4',
+      sessionInfoVersion: '3',
+      ...(path === 'coexist' ? { featureType: 'whatsapp_business_app_onboarding' } : {}),
+    },
+  }
+}
+
+export const pairingHelp = 'Meta has not linked your WhatsApp Business app. Check the official Facebook Business chat on your phone for a connection request. If Meta skipped pairing and selected an existing account, stop here and contact support@convowins.live with the last four digits of your number. Keep the app installed and never share a verification code.'
+
+export function pairingBlocked(keepApp: boolean, health: {
+  phoneApp?: boolean; verification?: string; codes: number[]
+}) {
+  return keepApp && health.phoneApp === false && health.verification === 'VERIFIED' && health.codes.includes(141000)
+}
+
 function readSession(event: SignupMessage): Session | null {
   if (!/^https:\/\/(?:[a-z0-9-]+\.)*facebook\.com$/i.test(event.origin)) return null
   try {

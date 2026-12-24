@@ -1,4 +1,28 @@
-import { embeddedSignup } from '../../src/lib/embeddedSignup.ts'
+import { embeddedSignup, pairingBlocked, phonePairingId, signupOptions } from '../../src/lib/embeddedSignup.ts'
+
+Deno.test('ConvoWins pairing ID stays scoped to its Meta app and can be overridden', () => {
+  if (phonePairingId('2491257631403796') !== '1210274011436739' || phonePairingId('another-app') ||
+      phonePairingId('2491257631403796', 'override') !== 'override') throw new Error('Wrong phone pairing configuration')
+})
+
+Deno.test('Phone pairing and new numbers launch separate v4 configurations', () => {
+  const phone = signupOptions('coexist', 'ordinary', 'phone')
+  const cloud = signupOptions('new', 'ordinary', 'phone')
+  if (phone.config_id !== 'phone' || phone.extras.featureType !== 'whatsapp_business_app_onboarding') throw new Error('Wrong phone signup')
+  if (cloud.config_id !== 'ordinary' || 'featureType' in cloud.extras) throw new Error('Wrong Cloud signup')
+  if (signupOptions('coexist', 'ordinary', ' ').config_id !== 'ordinary') throw new Error('Missing fallback')
+  for (const options of [phone, cloud]) {
+    if (options.extras.version !== 'v4' || options.extras.sessionInfoVersion !== '3' || options.response_type !== 'code' || !options.override_default_response_type) throw new Error('Incorrect Meta options')
+  }
+})
+
+Deno.test('Only a verified, unlinked Business app number with 141000 gets the skipped pairing guidance', () => {
+  const health = { phoneApp: false, verification: 'VERIFIED', codes: [141010, 141000] }
+  if (!pairingBlocked(true, health)) throw new Error('Missed verified number waiting for pairing')
+  if (pairingBlocked(false, health) || pairingBlocked(true, { ...health, phoneApp: true }) ||
+      pairingBlocked(true, { ...health, verification: 'PENDING' }) || pairingBlocked(true, { ...health, codes: [141010] }) ||
+      pairingBlocked(true, { ...health, phoneApp: undefined })) throw new Error('Incorrect pairing diagnosis')
+})
 
 const sendDetails = (target: EventTarget, origin = 'https://www.facebook.com', waba_id = '123') => {
   const data = { type: 'WA_EMBEDDED_SIGNUP', event: 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING', data: { waba_id, code: 'ignored', unexpected: 'ignored' } }

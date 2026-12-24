@@ -3,7 +3,7 @@ import { Check, Laptop, Smartphone } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { db, invoke } from '../../lib/store'
-import { embeddedSignup } from '../../lib/embeddedSignup'
+import { embeddedSignup, pairingHelp, phonePairingId, signupOptions, type SignupPath } from '../../lib/embeddedSignup'
 import { useWhatsApp } from '../../lib/whatsapp'
 import { ConnectionNotice } from '../../components/app/ConnectionNotice'
 import { supabase } from '../../lib/supabase'
@@ -19,6 +19,7 @@ import { META_READY, WHATSAPP_LIVE, WHATSAPP_PENDING_NOTE } from '../../lib/laun
 
 const APP_ID = import.meta.env.VITE_META_APP_ID as string | undefined
 const CONFIG_ID = import.meta.env.VITE_META_CONFIG_ID as string | undefined
+const PAIRING_ID = phonePairingId(APP_ID, import.meta.env.VITE_META_PAIRING_CONFIG_ID)
 
 declare global { interface Window { FB?: { init: (o: object) => void; login: (cb: (r: { authResponse?: { code?: string } }) => void, o: object) => void }; fbAsyncInit?: () => void } }
 
@@ -39,30 +40,41 @@ export default function Onboarding() {
   const [params] = useSearchParams()
   const adding = !!primary && params.get('add') === '1'
   const attempt = useRef<AbortController | null>(null)
-  useEffect(() => () => attempt.current?.abort(), [])
-  const [path, setPath] = useState<'coexist' | 'new'>('coexist')
+  const [path, setPath] = useState<SignupPath>('coexist')
   const [notice, setNotice] = useState('')
   const pinInput = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
-  const { org } = useAuth()
-  // Until Meta approves App Review, only workspaces with early access can connect (others would hit Meta's error).
-  const [access, setAccess] = useState<'loading' | 'allowed' | 'pending' | 'error'>('loading')
+  const { org, user } = useAuth()
+  const orgId = org?.id
+  const userId = user?.id
+  useEffect(() => () => attempt.current?.abort(), [orgId, userId])
+  const [permission, setPermission] = useState<{ orgId: string; userId: string; status: 'allowed' | 'pending' | 'agent' | 'error' }>()
+  const access = permission && permission.orgId === orgId && permission.userId === userId ? permission.status : 'loading'
   const [retry, setRetry] = useState(0)
   const gated = !!supabase && META_READY && !WHATSAPP_LIVE
   useEffect(() => {
-    if (!supabase || !gated || !org || (primary && !adding)) return
+    if (!supabase || !META_READY || !orgId || !userId || (primary && !adding)) return
     let cancelled = false
-    supabase.from('feature_access').select('whatsapp_connect').eq('org_id', org.id).maybeSingle()
-      .then(({ data, error }) => {
-        if (!cancelled) setAccess(error ? 'error' : data?.whatsapp_connect ? 'allowed' : 'pending')
-      })
+    void Promise.all([
+      supabase.from('org_members').select('role').eq('org_id', orgId).eq('user_id', userId).maybeSingle(),
+      gated ? supabase.from('feature_access').select('whatsapp_connect').eq('org_id', orgId).maybeSingle() : null,
+    ]).then(([member, grant]) => {
+      if (cancelled) return
+      const status = member.error || !member.data || grant?.error ? 'error'
+        : !['owner', 'admin'].includes(member.data.role) ? 'agent'
+        : grant && !grant.data?.whatsapp_connect ? 'pending' : 'allowed'
+      setPermission({ orgId, userId, status })
+    }).catch(() => {
+      if (!cancelled) setPermission({ orgId, userId, status: 'error' })
+    })
     return () => { cancelled = true }
-  }, [org, gated, primary, adding, retry])
-  const checking = gated && access === 'loading'
-  const pending = !!supabase && (!META_READY || (gated && access !== 'allowed'))
+  }, [orgId, userId, gated, primary, adding, retry])
+  const checking = !!supabase && META_READY && access === 'loading'
+  const pending = !!supabase && (!META_READY || access !== 'allowed')
 
   if (loading || error) return <ConnectionNotice />
   if (primary && !adding) return <Navigate to="/app/settings" replace />
+  if (access === 'agent') return <Panel className="p-6"><p role="alert">Ask a workspace owner or admin to connect WhatsApp.</p></Panel>
 
   async function start() {
     if (pending || attempt.current) return
@@ -77,17 +89,17 @@ export default function Onboarding() {
     try {
       if (supabase) {
         await loadFbSdk()
-        const signup = await embeddedSignup((callback) => window.FB!.login(callback, {
-          config_id: CONFIG_ID, response_type: 'code', override_default_response_type: true,
-          extras: { setup: {}, sessionInfoVersion: '3', ...(path === 'coexist' ? { featureType: 'whatsapp_business_app_onboarding' } : {}) },
-        }), window, controller.signal)
+        if (!CONFIG_ID) throw new Error('WhatsApp signup is unavailable. Contact support@convowins.live.')
+        const options = signupOptions(path, CONFIG_ID, PAIRING_ID)
+        const signup = await embeddedSignup((callback) => window.FB!.login(callback, options), window, controller.signal)
         const coexistence = signup.signup_event === 'FINISH_WHATSAPP_BUSINESS_APP_ONBOARDING'
         const result = await invoke<{ connected: boolean; reason?: string }>('wa-onboard', {
           ...signup, coexistence, new_number: path === 'new',
           ...(path === 'new' && !coexistence ? { registration_pin: registrationPin } : {}),
         })
         if (!result?.connected) {
-          if (!controller.signal.aborted) setNotice(result?.reason || 'Connection was not confirmed. Check WhatsApp in Settings.')
+          if (!controller.signal.aborted) setNotice(path === 'coexist' && !coexistence
+            ? pairingHelp : result?.reason || 'Connection was not confirmed. Check WhatsApp in Settings.')
           return
         }
       } else {
@@ -108,9 +120,9 @@ export default function Onboarding() {
   }
 
   const steps = [
-    ['Log in to Facebook', 'Use the account that manages your business.'],
-    ['Pick or create a business portfolio', 'This is where Meta keeps your WhatsApp account.'],
-    [path === 'coexist' ? 'Scan the QR code with the WhatsApp Business app' : 'Add your number and verify it by OTP', path === 'coexist' ? 'Your last 6 months of chats and contacts can come across.' : 'The number must not be active on any WhatsApp app.'],
+    ['Log in to Facebook', 'Use a profile with full control of your own business portfolio. Check the profile if you recently switched accounts.'],
+    [path === 'coexist' ? 'Approve the connection on your phone' : 'Add your number and verify it by OTP', path === 'coexist' ? 'Enter your WhatsApp Business number. Open the official Facebook Business message in WhatsApp Business and tap Connect. You choose whether to share chat history.' : 'The number must not be active on any WhatsApp app.'],
+    ['Confirm your business portfolio', 'Select the business that owns the number. If you are setting up your first business, create your own portfolio.'],
     ['Add a payment method in Meta', 'Meta bills its message fees to this card. ConvoWins shows the costs at cost.'],
   ]
 
@@ -132,6 +144,7 @@ export default function Onboarding() {
             <li key={t} className="flex gap-4"><span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-forest font-bold text-white">{i + 1}</span><div><div className="font-semibold">{t}</div><div className="text-ink-2">{d}</div></div></li>
           ))}
         </ol>
+        {path === 'coexist' && <p className="mt-4 rounded-xl bg-mist p-4 text-ink-2">If Meta skips phone approval and selects an existing account, pause before sharing assets. Check the number in Settings or contact support@convowins.live. Keep your app installed. Completing pairing signs out linked devices.</p>}
         {supabase && !pending && path === 'new' && <div className="mt-5">
           <label htmlFor="registration-pin" className="block font-semibold">Choose a six-digit PIN for the new number</label>
           <p className="mt-1 text-sm text-ink-2" id="registration-pin-help">Meta uses this PIN for two-step verification on first registration. Save it somewhere safe. Existing PINs stay unchanged.</p>
@@ -139,13 +152,13 @@ export default function Onboarding() {
         </div>}
         <Button size="lg" className="mt-6" disabled={busy || pending} onClick={start}>{busy ? 'Waiting for Meta…' : checking ? 'Checking access…' : 'Continue with Facebook'}</Button>
         {notice && <p role="alert" className="mt-3 rounded-xl bg-mist p-4">{notice} <Link className="font-semibold underline" to="/app/settings">Check number in Settings</Link></p>}
-        {gated && access === 'error' ? <p role="alert" className="mt-3">Could not check signup access. <button className="underline" onClick={() => { setAccess('loading'); setRetry((n) => n + 1) }}>Try again</button></p> : pending && !checking && <p className="mt-3 rounded-xl bg-black/[.05] px-3 py-2 text-sm">{WHATSAPP_PENDING_NOTE} We’ll email you when it opens.</p>}
+        {access === 'error' ? <p role="alert" className="mt-3">Could not check signup access. <button className="underline" onClick={() => { setPermission(undefined); setRetry((n) => n + 1) }}>Try again</button></p> : pending && !checking && <p className="mt-3 rounded-xl bg-black/[.05] px-3 py-2 text-sm">{WHATSAPP_PENDING_NOTE}</p>}
         {!supabase && <p className="mt-3 text-sm text-ink-3">Sample workspace: this connects a sample number.</p>}
       </Panel>
       <Panel className="mt-6 p-6">
         <h2 className="text-lg font-bold">To unlock higher limits</h2>
         <ul className="mt-3 space-y-2 text-ink-2">
-          {['Verify your business in Meta Business Settings with your GST certificate, Udyam or incorporation documents.', 'Use the same business name and address on your documents and your website.', 'New accounts can message 250 new customers a day; verification raises this to 2,000 and more.'].map((t) => <li key={t} className="flex gap-2"><Check size={18} className="mt-0.5 shrink-0 text-leaf" />{t}</li>)}
+          {['Check verification in the Meta portfolio that owns your number.', 'Use the same business name and address on your documents and your website.', 'Check WhatsApp Manager for your current messaging limit. Business verification is separate from phone approval.'].map((t) => <li key={t} className="flex gap-2"><Check size={18} className="mt-0.5 shrink-0 text-leaf" />{t}</li>)}
         </ul>
       </Panel>
     </div>
