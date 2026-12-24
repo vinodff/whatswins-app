@@ -5,3 +5,7 @@ project_id = "whatswins"
 # Each route checks its own caller: user login, API key, webhook signature or scheduler secret.
 [functions.whatswins]
 verify_jwt = false
+
+# Public PayU return. All checkout actions use callerOrg to verify the owner.
+[functions.payu-pilot]
+verify_jwt = false

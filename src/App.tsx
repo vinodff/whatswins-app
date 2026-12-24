@@ -22,6 +22,7 @@ import Bookings from './pages/app/Bookings'
 import Automations from './pages/app/Automations'
 import Analytics from './pages/app/Analytics'
 import { AppIntegrations, DevelopersSettings } from './pages/app/Connect'
+import PayuPilot from './pages/app/PayuPilot'
 import Settings from './pages/app/Settings'
 import Onboarding from './pages/app/Onboarding'
 
@@ -93,6 +94,7 @@ export default function App() {
               <Route path="analytics" element={<Analytics />} />
               <Route path="integrations" element={<AppIntegrations />} />
               <Route path="developers" element={<DevelopersSettings />} />
+              <Route path="payu-pilot" element={<PayuPilot />} />
               <Route path="settings" element={<Settings />} />
             </Route>
             <Route path="*" element={<Navigate to="/" replace />} />
