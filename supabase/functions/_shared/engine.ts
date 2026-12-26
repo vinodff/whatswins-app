@@ -84,10 +84,13 @@ export async function takeAiQuota(db: DB, orgId: string): Promise<{ ok: boolean;
 }
 export const AI_LIMIT = 'Your plan\'s AI replies for this month are used up. Upgrade your plan for more.'
 
-export async function sendToContact(db: DB, orgId: string, contactId: string, out: Outgoing, opts: { author?: string; conversation?: Row; skipWindowCheck?: boolean } = {}): Promise<SendResult> {
+export async function sendToContact(db: DB, orgId: string, contactId: string, out: Outgoing, opts: { author?: string; conversation?: Row; skipWindowCheck?: boolean; templateVersion?: string; callWinsPhone?: string } = {}): Promise<SendResult> {
   if (!(await orgActive(db, orgId))) throw new Error(INACTIVE)
-  const { data: contact } = await db.from('contacts').select('*').eq('id', contactId).single()
+  const { data: contact } = await db.from('contacts').select('*').eq('org_id', orgId).eq('id', contactId).single()
   if (!contact) throw new Error('Contact not found')
+  // Consent to one requested link must never enroll a caller in broadcasts.
+  if (opts.callWinsPhone && (contact.phone !== opts.callWinsPhone || contact.opted_out_at ||
+    (!contact.opted_in && contact.source !== 'CallWins'))) throw new Error('Call recipient or permission changed')
   const convo = opts.conversation ?? await openConversation(db, orgId, contactId, String(contact.phone).startsWith('ig:') ? 'instagram' : 'whatsapp')
   if (convo.channel === 'instagram') return sendInstagram(db, orgId, contact, convo, out, opts.author)
 
@@ -113,6 +116,7 @@ export async function sendToContact(db: DB, orgId: string, contactId: string, ou
     q = out.templateId ? q.eq('id', out.templateId) : q.eq('name', out.templateName ?? '')
     const { data: t } = await q.limit(1).maybeSingle()
     if (!t) throw new Error(`Template ${out.templateName ?? out.templateId} is not approved`)
+    if (opts.templateVersion && t.updated_at !== opts.templateVersion) throw new Error('Template changed. Review your test again.')
     if (t.category === 'marketing' && !contact.opted_in) throw new Error('Contact opted out of marketing messages')
     const vars = out.vars ?? {}
     body = fill(t.body, vars)

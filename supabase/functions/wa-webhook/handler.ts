@@ -102,13 +102,21 @@ async function messages(db: DB, v: Row, echo: boolean) {
   }
 
   for (const s of v.statuses ?? []) {
-    const { data: msg } = await db.from('messages').select('id, org_id, status, meta').eq('wa_message_id', s.id).maybeSingle()
-    if (msg && (rank[s.status] ?? -1) > (rank[msg.status] ?? -1)) {
-      await db.from('messages').update({ status: s.status, meta: { ...(msg.meta ?? {}), ...(s.pricing ? { pricing: s.pricing } : {}), ...(s.errors ? { errors: s.errors } : {}) } }).eq('id', msg.id)
+    // Meta can send a read event before the delivery event. Keep each provider timestamp independently.
+    const column = s.status === 'delivered' ? 'wa_delivered_at' : s.status === 'read' ? 'wa_read_at' : null
+    if (column && s.id && /^\d{10}$/.test(String(s.timestamp))) {
+      const {error} = await db.from('messages').update({[column]:new Date(Number(s.timestamp)*1000).toISOString()})
+        .eq('wa_message_id',s.id).eq('org_id',acct.org_id).is(column,null)
+      if(error) console.error('WhatsApp receipt timestamp could not be saved')
     }
-    const { data: rec } = await db.from('campaign_recipients').select('id, org_id, status').eq('wa_message_id', s.id).maybeSingle()
+    const lowerStatuses = Object.keys(rank).filter((key) => rank[key] < rank[s.status])
+    const { data: msg } = await db.from('messages').select('id, org_id, status, meta').eq('org_id', acct.org_id).eq('wa_message_id', s.id).maybeSingle()
+    if (msg && (rank[s.status] ?? -1) > (rank[msg.status] ?? -1)) {
+      await db.from('messages').update({ status: s.status, meta: { ...(msg.meta ?? {}), ...(s.pricing ? { pricing: s.pricing } : {}), ...(s.errors ? { errors: s.errors } : {}) } }).eq('id', msg.id).in('status', lowerStatuses)
+    }
+    const { data: rec } = await db.from('campaign_recipients').select('id, org_id, status').eq('org_id', acct.org_id).eq('wa_message_id', s.id).maybeSingle()
     if (rec && (rank[s.status] ?? -1) > (rank[rec.status] ?? -1)) {
-      await db.from('campaign_recipients').update({ status: s.status, error: s.errors?.[0]?.title ?? null }).eq('id', rec.id)
+      await db.from('campaign_recipients').update({ status: s.status, error: s.errors?.[0]?.title ?? null }).eq('id', rec.id).in('status', lowerStatuses)
     }
     const orgId = msg?.org_id ?? rec?.org_id
     if (orgId && s.pricing?.billable && s.pricing.category) {

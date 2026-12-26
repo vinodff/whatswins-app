@@ -5,3 +5,6 @@ project_id = "whatswins"
 # Each route checks its own caller: user login, API key, webhook signature or scheduler secret.
 [functions.whatswins]
 verify_jwt = false
+
+[functions.callwins]
+verify_jwt = false
